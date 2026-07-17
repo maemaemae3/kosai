@@ -1,4 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Android 13+ (API 33+) requires READ_MEDIA_IMAGES to read images -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <!-- Android 12 (API 32) and below require READ_EXTERNAL_STORAGE -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32"/>
+    <!-- Prevent the screen from auto-off during slideshow playback (wakelock_plus) -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:label="kosai"
         android:name="${applicationName}"
