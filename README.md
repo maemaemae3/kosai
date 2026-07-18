@@ -1,17 +1,29 @@
 # kosai
 
-A new Flutter project.
+端末内のディレクトリを選び、含まれる画像でスライドショーを再生する Android 向け Flutter アプリ。
 
-## Getting Started
+## 機能
 
-This project is a starting point for a Flutter application.
+- ディレクトリを選択し、直下の画像 (jpg / jpeg / png / gif / webp / bmp) を一覧表示
+- グリッドから画像を選択（全選択 / 全解除）
+- Start slideshow ボタンでスライドショーを開始
+- 再生中は画面が自動消灯しない（wakelock）
+- 戻る操作でディレクトリ選択画面に戻る
+- ディレクトリ選択画面・スライドショー画面の両方から設定画面へ遷移可能
 
-A few resources to get you started if this is your first Flutter project:
+## 設定項目
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- スライドショーの間隔: 1〜600秒。固定またはランダム（範囲指定）
+- 遷移エフェクト: なし / フェード / スライド / ズーム
+- 背景色: 黒 / 白 / グレー / 紺
+- 表示方法: フルスクリーン、または画像の長辺が画面に収まるように表示
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 開発
+
+```
+flutter pub get      # 依存関係の取得
+flutter run          # 実行
+flutter analyze      # 静的解析
+flutter test         # テスト実行
+flutter build apk    # APK ビルド
+```

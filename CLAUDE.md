@@ -4,7 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-`kosai` is a Flutter app (Dart SDK ^3.12.2), currently at the initial template stage (counter app in `lib/main.dart`). Only the Android platform directory is present. There are no third-party runtime dependencies yet.
+`kosai` is a Flutter app (Dart SDK ^3.12.2) for Android that plays a slideshow of images picked from a device directory. Only the Android platform directory is present.
+
+Structure: `lib/src/models` (settings model), `lib/src/services` (external boundaries: file_picker, permission_handler, shared_preferences, wakelock_plus, file I/O — each behind an abstract interface with a hand-written fake in tests), `lib/src/controllers` (plain-Dart screen logic), `lib/src/screens` (HomeScreen → SlideshowScreen, SettingsScreen reachable from both).
+
+Note: AGP is pinned to 8.x in `android/settings.gradle.kts` (file_picker fails to configure under AGP 9), and `wakelock_plus` is held at 1.4.x to avoid a `win32` version conflict with `file_picker` 10.x.
 
 Note: the codebase uses Dart's dot-shorthand syntax (e.g. `colorScheme: .fromSeed(...)`), available in this SDK version — don't "fix" it back to the long form.
 
