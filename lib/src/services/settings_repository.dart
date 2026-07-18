@@ -14,18 +14,23 @@ abstract interface class KeyValueStore {
 }
 
 /// [KeyValueStore] implementation backed by shared_preferences.
+///
+/// [SharedPreferencesAsync] requires a platform implementation at creation,
+/// so creation is deferred until the first actual read or write.
 class SharedPreferencesStore implements KeyValueStore {
-  SharedPreferencesStore([SharedPreferencesAsync? preferences])
-      : _preferences = preferences ?? SharedPreferencesAsync();
+  SharedPreferencesStore([this._preferences]);
 
-  final SharedPreferencesAsync _preferences;
+  SharedPreferencesAsync? _preferences;
+
+  SharedPreferencesAsync get _prefs =>
+      _preferences ??= SharedPreferencesAsync();
 
   @override
-  Future<String?> getString(String key) => _preferences.getString(key);
+  Future<String?> getString(String key) => _prefs.getString(key);
 
   @override
   Future<void> setString(String key, String value) =>
-      _preferences.setString(key, value);
+      _prefs.setString(key, value);
 }
 
 /// Repository that saves and loads the slideshow settings.
