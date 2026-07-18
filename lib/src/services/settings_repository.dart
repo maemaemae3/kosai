@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/custom_color_palette.dart';
 import '../models/slideshow_settings.dart';
 
 /// External boundary for string key-value storage.
@@ -42,6 +43,8 @@ class SettingsRepository {
 
   static const String _key = 'slideshow_settings';
 
+  static const String _customColorsKey = 'custom_colors';
+
   final KeyValueStore _store;
 
   Future<SlideshowSettings> load() async {
@@ -61,4 +64,31 @@ class SettingsRepository {
 
   Future<void> save(SlideshowSettings settings) =>
       _store.setString(_key, jsonEncode(settings.toMap()));
+
+  /// Loads the custom background color history. Empty when data is missing or corrupted.
+  Future<CustomColorPalette> loadCustomColors() async {
+    final json = await _store.getString(_customColorsKey);
+    if (json == null) {
+      return CustomColorPalette();
+    }
+    try {
+      return CustomColorPalette.fromJsonList(
+        jsonDecode(json) as List<Object?>,
+      );
+    } on FormatException {
+      return CustomColorPalette();
+    } on TypeError {
+      return CustomColorPalette();
+    }
+  }
+
+  /// Prepends a custom background color to the history, saves it, and returns the updated palette.
+  Future<CustomColorPalette> addCustomColor(int colorValue) async {
+    final palette = (await loadCustomColors()).add(colorValue);
+    await _store.setString(
+      _customColorsKey,
+      jsonEncode(palette.toJsonList()),
+    );
+    return palette;
+  }
 }

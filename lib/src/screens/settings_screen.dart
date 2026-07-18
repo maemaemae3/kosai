@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
+import '../models/custom_color_palette.dart';
 import '../models/slideshow_settings.dart';
 import '../services/settings_repository.dart';
 
@@ -21,6 +23,8 @@ class SettingsScreen extends StatefulWidget {
   static const Key fullscreenSwitchKey = Key('settings_fullscreen_switch');
   static const Key transitionDropdownKey = Key('settings_transition_dropdown');
   static const Key shuffleSwitchKey = Key('settings_shuffle_switch');
+  static const Key addColorButtonKey = Key('settings_add_color_button');
+  static const Key colorPickerApplyKey = Key('settings_color_picker_apply');
 
   final SettingsRepository repository;
 
@@ -30,6 +34,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   SlideshowSettings? _settings;
+  CustomColorPalette _customColors = CustomColorPalette();
 
   @override
   void initState() {
@@ -39,11 +44,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _load() async {
     final settings = await widget.repository.load();
+    final customColors = await widget.repository.loadCustomColors();
     if (!mounted) {
       return;
     }
     setState(() {
       _settings = settings;
+      _customColors = customColors;
     });
   }
 
@@ -164,6 +171,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Wrap(
             spacing: 8,
+            runSpacing: 8,
             children: [
               for (final choice in backgroundColorChoices)
                 ChoiceChip(
@@ -176,11 +184,123 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     settings.copyWith(backgroundColorValue: choice.value),
                   ),
                 ),
+              ActionChip(
+                key: SettingsScreen.addColorButtonKey,
+                avatar: const Icon(Icons.add),
+                label: const Text('色を作成'),
+                onPressed: () => _createColor(settings),
+              ),
             ],
           ),
         ),
+        if (_customColors.colors.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final value in _customColors.colors)
+                  _buildCustomColorChip(settings, value),
+              ],
+            ),
+          ),
       ],
     );
+  }
+
+  /// Custom color dot chip. Expands sideways while selected to show the color code.
+  Widget _buildCustomColorChip(SlideshowSettings settings, int value) {
+    final selected = settings.backgroundColorValue == value;
+    final colorScheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      key: Key('custom_color_${formatColorCode(value)}'),
+      onTap: () => _update(settings.copyWith(backgroundColorValue: value)),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? colorScheme.primary : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: .min,
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                shape: .circle,
+                color: Color(value),
+                border: Border.all(color: colorScheme.outlineVariant),
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              child: selected
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(
+                        formatColorCode(value),
+                        style: const TextStyle(fontFamily: 'monospace'),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Creates a color with the color picker, adds it to the history, and sets it as the background color.
+  Future<void> _createColor(SlideshowSettings settings) async {
+    var picked = Color(settings.backgroundColorValue);
+    final result = await showDialog<Color>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('色を作成'),
+        content: SingleChildScrollView(
+          child: ColorPicker(
+            pickerColor: picked,
+            onColorChanged: (color) => picked = color,
+            enableAlpha: false,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('キャンセル'),
+          ),
+          FilledButton(
+            key: SettingsScreen.colorPickerApplyKey,
+            onPressed: () => Navigator.of(dialogContext).pop(picked),
+            child: const Text('決定'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    final value = result.toARGB32();
+    final palette = await widget.repository.addCustomColor(value);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _customColors = palette;
+    });
+    final current = _settings;
+    if (current != null) {
+      await _update(current.copyWith(backgroundColorValue: value));
+    }
   }
 
   Widget _buildFitSection(SlideshowSettings settings) {

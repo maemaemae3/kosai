@@ -108,4 +108,73 @@ void main() {
       expect(saved.backgroundColorValue, 0xFFFFFFFF);
     });
   });
+
+  group('SettingsScreen カスタム背景色', () {
+    testWidgets('保存済みのカスタム色が表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.addCustomColor(0xFF123456);
+
+      await pumpScreen(tester, repository);
+
+      expect(find.byKey(const Key('custom_color_#123456')), findsOneWidget);
+    });
+
+    testWidgets('選択中のカスタム色には色コードが表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.addCustomColor(0xFF123456);
+      await repository.save(
+        SlideshowSettings(backgroundColorValue: 0xFF123456),
+      );
+
+      await pumpScreen(tester, repository);
+
+      expect(find.text('#123456'), findsOneWidget);
+    });
+
+    testWidgets('未選択のカスタム色には色コードが表示されない', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.addCustomColor(0xFF123456);
+
+      await pumpScreen(tester, repository);
+
+      expect(find.text('#123456'), findsNothing);
+    });
+
+    testWidgets('カスタム色をタップすると背景色として保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.addCustomColor(0xFF123456);
+      await pumpScreen(tester, repository);
+
+      await tester.tap(find.byKey(const Key('custom_color_#123456')));
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.backgroundColorValue, 0xFF123456);
+    });
+
+    testWidgets('色を追加ボタンでカラーピッカーが開く', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+
+      await tester.tap(find.byKey(SettingsScreen.addColorButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
+
+    testWidgets('ピッカーで決定した色が履歴に追加され背景色になる', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+
+      await tester.tap(find.byKey(SettingsScreen.addColorButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(SettingsScreen.colorPickerApplyKey));
+      await tester.pumpAndSettle();
+
+      final palette = await repository.loadCustomColors();
+      final saved = await repository.load();
+      expect(palette.colors, hasLength(1));
+      expect(saved.backgroundColorValue, palette.colors.single);
+    });
+  });
 }
