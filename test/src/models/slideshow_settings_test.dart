@@ -1,0 +1,230 @@
+// Tests for the slideshow settings model
+//
+// Under test: SlideshowSettings / TransitionEffect / ImageFit
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kosai/src/models/slideshow_settings.dart';
+
+/// Fake Random whose nextInt always returns a fixed value
+class FixedRandom implements Random {
+  FixedRandom(this.fixedValue);
+
+  final int fixedValue;
+
+  @override
+  int nextInt(int max) => fixedValue;
+
+  @override
+  double nextDouble() => 0.0;
+
+  @override
+  bool nextBool() => false;
+}
+
+void main() {
+  group('SlideshowSettings デフォルト値', () {
+    test('間隔は5秒', () {
+      final sut = SlideshowSettings();
+
+      expect(sut.intervalSeconds, 5);
+    });
+
+    test('ランダム間隔は無効', () {
+      final sut = SlideshowSettings();
+
+      expect(sut.useRandomInterval, isFalse);
+    });
+
+    test('遷移エフェクトはフェード', () {
+      final sut = SlideshowSettings();
+
+      expect(sut.transitionEffect, TransitionEffect.fade);
+    });
+
+    test('背景色は黒', () {
+      final sut = SlideshowSettings();
+
+      expect(sut.backgroundColorValue, 0xFF000000);
+    });
+
+    test('画像フィットは長辺が収まるモード', () {
+      final sut = SlideshowSettings();
+
+      expect(sut.imageFit, ImageFit.contain);
+    });
+  });
+
+  group('SlideshowSettings 境界値検証', () {
+    test('間隔1秒は許容される', () {
+      final sut = SlideshowSettings(intervalSeconds: 1);
+
+      expect(sut.intervalSeconds, 1);
+    });
+
+    test('間隔600秒は許容される', () {
+      final sut = SlideshowSettings(intervalSeconds: 600);
+
+      expect(sut.intervalSeconds, 600);
+    });
+
+    test('間隔0秒でArgumentError', () {
+      expect(
+        () => SlideshowSettings(intervalSeconds: 0),
+        throwsArgumentError,
+      );
+    });
+
+    test('間隔601秒でArgumentError', () {
+      expect(
+        () => SlideshowSettings(intervalSeconds: 601),
+        throwsArgumentError,
+      );
+    });
+
+    test('ランダム下限0秒でArgumentError', () {
+      expect(
+        () => SlideshowSettings(randomMinSeconds: 0),
+        throwsArgumentError,
+      );
+    });
+
+    test('ランダム上限601秒でArgumentError', () {
+      expect(
+        () => SlideshowSettings(randomMaxSeconds: 601),
+        throwsArgumentError,
+      );
+    });
+
+    test('ランダム下限が上限を超えるとArgumentError', () {
+      expect(
+        () => SlideshowSettings(randomMinSeconds: 10, randomMaxSeconds: 9),
+        throwsArgumentError,
+      );
+    });
+
+    test('ランダム下限と上限が同値は許容される', () {
+      final sut = SlideshowSettings(randomMinSeconds: 7, randomMaxSeconds: 7);
+
+      expect(sut.randomMinSeconds, 7);
+    });
+  });
+
+  group('SlideshowSettings.intervalFor 次の表示間隔', () {
+    test('ランダム無効時は固定秒数を返す', () {
+      final sut = SlideshowSettings(intervalSeconds: 42);
+
+      final result = sut.intervalFor(FixedRandom(0));
+
+      expect(result, const Duration(seconds: 42));
+    });
+
+    test('ランダム有効時は下限側の値を返せる', () {
+      final sut = SlideshowSettings(
+        useRandomInterval: true,
+        randomMinSeconds: 3,
+        randomMaxSeconds: 10,
+      );
+
+      final result = sut.intervalFor(FixedRandom(0));
+
+      expect(result, const Duration(seconds: 3));
+    });
+
+    test('ランダム有効時は上限側の値を返せる', () {
+      final sut = SlideshowSettings(
+        useRandomInterval: true,
+        randomMinSeconds: 3,
+        randomMaxSeconds: 10,
+      );
+
+      final result = sut.intervalFor(FixedRandom(7));
+
+      expect(result, const Duration(seconds: 10));
+    });
+
+    test('ランダム有効かつ下限と上限が同値ならその値を返す', () {
+      final sut = SlideshowSettings(
+        useRandomInterval: true,
+        randomMinSeconds: 5,
+        randomMaxSeconds: 5,
+      );
+
+      final result = sut.intervalFor(Random());
+
+      expect(result, const Duration(seconds: 5));
+    });
+
+    test('実際のRandomでも範囲内に収まる', () {
+      final sut = SlideshowSettings(
+        useRandomInterval: true,
+        randomMinSeconds: 1,
+        randomMaxSeconds: 600,
+      );
+      final random = Random(1234);
+
+      for (var i = 0; i < 100; i++) {
+        final result = sut.intervalFor(random);
+
+        expect(result.inSeconds, inInclusiveRange(1, 600));
+      }
+    });
+  });
+
+  group('SlideshowSettings シリアライズ', () {
+    test('toMapとfromMapで往復できる', () {
+      final original = SlideshowSettings(
+        intervalSeconds: 30,
+        useRandomInterval: true,
+        randomMinSeconds: 2,
+        randomMaxSeconds: 120,
+        transitionEffect: TransitionEffect.slide,
+        backgroundColorValue: 0xFFFFFFFF,
+        imageFit: ImageFit.cover,
+      );
+
+      final result = SlideshowSettings.fromMap(original.toMap());
+
+      expect(result, original);
+    });
+
+    test('空のマップからはデフォルト値になる', () {
+      final result = SlideshowSettings.fromMap(const {});
+
+      expect(result, SlideshowSettings());
+    });
+
+    test('不正な値を含むマップからはデフォルト値になる', () {
+      final result = SlideshowSettings.fromMap(const {
+        'intervalSeconds': 9999,
+        'transitionEffect': 'unknown',
+      });
+
+      expect(result, SlideshowSettings());
+    });
+  });
+
+  group('SlideshowSettings.copyWith', () {
+    test('指定した項目だけ変更される', () {
+      final sut = SlideshowSettings();
+
+      final result = sut.copyWith(intervalSeconds: 60);
+
+      expect(result.intervalSeconds, 60);
+    });
+
+    test('未指定の項目は保持される', () {
+      final sut = SlideshowSettings(transitionEffect: TransitionEffect.zoom);
+
+      final result = sut.copyWith(intervalSeconds: 60);
+
+      expect(result.transitionEffect, TransitionEffect.zoom);
+    });
+
+    test('範囲外の値ではArgumentError', () {
+      final sut = SlideshowSettings();
+
+      expect(() => sut.copyWith(intervalSeconds: 601), throwsArgumentError);
+    });
+  });
+}
