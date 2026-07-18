@@ -1,0 +1,184 @@
+import 'package:flutter/material.dart';
+
+import '../models/slideshow_settings.dart';
+import '../services/settings_repository.dart';
+
+/// Background color candidates selectable on the settings screen.
+const List<({String label, int value})> backgroundColorChoices = [
+  (label: '黒', value: 0xFF000000),
+  (label: '白', value: 0xFFFFFFFF),
+  (label: 'グレー', value: 0xFF616161),
+  (label: '紺', value: 0xFF1A237E),
+];
+
+/// Screen for editing the slideshow behavior settings.
+///
+/// Changes are saved to the [SettingsRepository] immediately.
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key, required this.repository});
+
+  static const Key randomSwitchKey = Key('settings_random_switch');
+  static const Key fullscreenSwitchKey = Key('settings_fullscreen_switch');
+  static const Key transitionDropdownKey = Key('settings_transition_dropdown');
+
+  final SettingsRepository repository;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  SlideshowSettings? _settings;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final settings = await widget.repository.load();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _settings = settings;
+    });
+  }
+
+  Future<void> _update(SlideshowSettings settings) async {
+    setState(() {
+      _settings = settings;
+    });
+    await widget.repository.save(settings);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = _settings;
+    return Scaffold(
+      appBar: AppBar(title: const Text('設定')),
+      body: settings == null
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              children: [
+                _buildIntervalSection(settings),
+                const Divider(),
+                _buildTransitionSection(settings),
+                const Divider(),
+                _buildBackgroundColorSection(settings),
+                const Divider(),
+                _buildFitSection(settings),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildIntervalSection(SlideshowSettings settings) {
+    return Column(
+      crossAxisAlignment: .start,
+      children: [
+        const ListTile(title: Text('スライドショーの間隔')),
+        SwitchListTile(
+          key: SettingsScreen.randomSwitchKey,
+          title: const Text('ランダムな間隔にする'),
+          value: settings.useRandomInterval,
+          onChanged: (value) =>
+              _update(settings.copyWith(useRandomInterval: value)),
+        ),
+        if (!settings.useRandomInterval)
+          ListTile(
+            title: Slider(
+              min: SlideshowSettings.minSeconds.toDouble(),
+              max: SlideshowSettings.maxSeconds.toDouble(),
+              divisions:
+                  SlideshowSettings.maxSeconds - SlideshowSettings.minSeconds,
+              value: settings.intervalSeconds.toDouble(),
+              onChanged: (value) =>
+                  _update(settings.copyWith(intervalSeconds: value.round())),
+            ),
+            trailing: Text('${settings.intervalSeconds}秒'),
+          )
+        else
+          ListTile(
+            title: RangeSlider(
+              min: SlideshowSettings.minSeconds.toDouble(),
+              max: SlideshowSettings.maxSeconds.toDouble(),
+              divisions:
+                  SlideshowSettings.maxSeconds - SlideshowSettings.minSeconds,
+              values: RangeValues(
+                settings.randomMinSeconds.toDouble(),
+                settings.randomMaxSeconds.toDouble(),
+              ),
+              onChanged: (values) => _update(settings.copyWith(
+                randomMinSeconds: values.start.round(),
+                randomMaxSeconds: values.end.round(),
+              )),
+            ),
+            trailing: Text(
+              '${settings.randomMinSeconds}〜${settings.randomMaxSeconds}秒',
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildTransitionSection(SlideshowSettings settings) {
+    return ListTile(
+      title: const Text('遷移エフェクト'),
+      trailing: DropdownButton<TransitionEffect>(
+        key: SettingsScreen.transitionDropdownKey,
+        value: settings.transitionEffect,
+        items: [
+          for (final effect in TransitionEffect.values)
+            DropdownMenuItem(value: effect, child: Text(effect.label)),
+        ],
+        onChanged: (effect) {
+          if (effect != null) {
+            _update(settings.copyWith(transitionEffect: effect));
+          }
+        },
+      ),
+    );
+  }
+
+  Widget _buildBackgroundColorSection(SlideshowSettings settings) {
+    return Column(
+      crossAxisAlignment: .start,
+      children: [
+        const ListTile(title: Text('背景色')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Wrap(
+            spacing: 8,
+            children: [
+              for (final choice in backgroundColorChoices)
+                ChoiceChip(
+                  avatar: CircleAvatar(
+                    backgroundColor: Color(choice.value),
+                  ),
+                  label: Text(choice.label),
+                  selected: settings.backgroundColorValue == choice.value,
+                  onSelected: (_) => _update(
+                    settings.copyWith(backgroundColorValue: choice.value),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFitSection(SlideshowSettings settings) {
+    return SwitchListTile(
+      key: SettingsScreen.fullscreenSwitchKey,
+      title: const Text('フルスクリーン表示'),
+      subtitle: const Text('オフのときは画像の長辺が画面に収まるように表示します'),
+      value: settings.imageFit == ImageFit.cover,
+      onChanged: (value) => _update(
+        settings.copyWith(imageFit: value ? ImageFit.cover : ImageFit.contain),
+      ),
+    );
+  }
+}
