@@ -53,6 +53,12 @@ void main() {
 
       expect(sut.imageFit, ImageFit.contain);
     });
+
+    test('再生順のランダムは無効', () {
+      final sut = SlideshowSettings();
+
+      expect(sut.shuffleOrder, isFalse);
+    });
   });
 
   group('SlideshowSettings 境界値検証', () {
@@ -181,6 +187,7 @@ void main() {
         transitionEffect: TransitionEffect.slide,
         backgroundColorValue: 0xFFFFFFFF,
         imageFit: ImageFit.cover,
+        shuffleOrder: true,
       );
 
       final result = SlideshowSettings.fromMap(original.toMap());
@@ -225,6 +232,14 @@ void main() {
       final sut = SlideshowSettings();
 
       expect(() => sut.copyWith(intervalSeconds: 601), throwsArgumentError);
+    });
+
+    test('再生順のランダムを変更できる', () {
+      final sut = SlideshowSettings();
+
+      final result = sut.copyWith(shuffleOrder: true);
+
+      expect(result.shuffleOrder, isTrue);
     });
   });
 }

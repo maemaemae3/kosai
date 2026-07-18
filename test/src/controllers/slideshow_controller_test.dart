@@ -77,6 +77,108 @@ void main() {
     });
   });
 
+  group('SlideshowController ランダム再生順', () {
+    test('並び順とは異なる順序で再生される', () {
+      // Play 10 images with several seeds and confirm the order is not
+      // always 0,1,2,... (i.e. shuffling actually happens)
+      final orders = <List<int>>[];
+      for (final seed in [1, 2, 3]) {
+        final sut = SlideshowController(
+          imageCount: 10,
+          settings: SlideshowSettings(shuffleOrder: true),
+          random: Random(seed),
+        );
+        final order = [sut.currentIndex];
+        for (var i = 0; i < 9; i++) {
+          order.add(sut.advance());
+        }
+        orders.add(order);
+      }
+
+      expect(
+        orders,
+        isNot(everyElement(orderedEquals([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]))),
+      );
+    });
+
+    test('1サイクルですべての画像が1回ずつ表示される', () {
+      final sut = SlideshowController(
+        imageCount: 5,
+        settings: SlideshowSettings(shuffleOrder: true),
+        random: Random(42),
+      );
+
+      final shown = <int>{sut.currentIndex};
+      for (var i = 0; i < 4; i++) {
+        shown.add(sut.advance());
+      }
+
+      expect(shown, {0, 1, 2, 3, 4});
+    });
+
+    test('2サイクル目も重複なくすべての画像が表示される', () {
+      final sut = SlideshowController(
+        imageCount: 5,
+        settings: SlideshowSettings(shuffleOrder: true),
+        random: Random(42),
+      );
+      for (var i = 0; i < 4; i++) {
+        sut.advance();
+      }
+
+      final secondCycle = <int>{};
+      for (var i = 0; i < 5; i++) {
+        secondCycle.add(sut.advance());
+      }
+
+      expect(secondCycle, {0, 1, 2, 3, 4});
+    });
+
+    test('サイクルの境目で同じ画像が連続しない', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(shuffleOrder: true),
+        random: Random(7),
+      );
+
+      var previous = sut.currentIndex;
+      for (var i = 0; i < 60; i++) {
+        final current = sut.advance();
+
+        expect(current, isNot(previous));
+        previous = current;
+      }
+    });
+
+    test('再生中にランダム順へ切り替えても表示中の画像は変わらない', () {
+      final sut = SlideshowController(
+        imageCount: 5,
+        settings: SlideshowSettings(),
+        random: Random(42),
+      );
+      sut.advance();
+      final displayed = sut.currentIndex;
+
+      sut.settings = SlideshowSettings(shuffleOrder: true);
+
+      expect(sut.currentIndex, displayed);
+    });
+
+    test('ランダム順を無効に戻すと並び順の再生になる', () {
+      final sut = SlideshowController(
+        imageCount: 5,
+        settings: SlideshowSettings(shuffleOrder: true),
+        random: Random(42),
+      );
+      sut.advance();
+
+      sut.settings = SlideshowSettings();
+      final current = sut.currentIndex;
+
+      expect(sut.advance(), (current + 1) % 5);
+    });
+  });
+
   group('SlideshowController 表示間隔', () {
     test('固定間隔では設定した秒数を返す', () {
       final sut = SlideshowController(

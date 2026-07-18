@@ -86,6 +86,17 @@ void main() {
       expect(saved.transitionEffect, TransitionEffect.slide);
     });
 
+    testWidgets('再生順のランダム切替が保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+
+      await tester.tap(find.byKey(SettingsScreen.shuffleSwitchKey));
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.shuffleOrder, isTrue);
+    });
+
     testWidgets('背景色の変更が保存される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await pumpScreen(tester, repository);

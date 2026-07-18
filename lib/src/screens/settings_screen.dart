@@ -20,6 +20,7 @@ class SettingsScreen extends StatefulWidget {
   static const Key randomSwitchKey = Key('settings_random_switch');
   static const Key fullscreenSwitchKey = Key('settings_fullscreen_switch');
   static const Key transitionDropdownKey = Key('settings_transition_dropdown');
+  static const Key shuffleSwitchKey = Key('settings_shuffle_switch');
 
   final SettingsRepository repository;
 
@@ -63,6 +64,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           : ListView(
               children: [
                 _buildIntervalSection(settings),
+                const Divider(),
+                _buildShuffleSection(settings),
                 const Divider(),
                 _buildTransitionSection(settings),
                 const Divider(),
@@ -120,6 +123,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildShuffleSection(SlideshowSettings settings) {
+    return SwitchListTile(
+      key: SettingsScreen.shuffleSwitchKey,
+      title: const Text('ランダムな順で再生する'),
+      subtitle: const Text('オフのときはファイル名順に再生します'),
+      value: settings.shuffleOrder,
+      onChanged: (value) => _update(settings.copyWith(shuffleOrder: value)),
     );
   }
 

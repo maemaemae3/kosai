@@ -41,6 +41,7 @@ class SlideshowSettings {
     this.transitionEffect = TransitionEffect.fade,
     this.backgroundColorValue = 0xFF000000,
     this.imageFit = ImageFit.contain,
+    this.shuffleOrder = false,
   }) {
     _checkRange('intervalSeconds', intervalSeconds);
     _checkRange('randomMinSeconds', randomMinSeconds);
@@ -71,6 +72,7 @@ class SlideshowSettings {
         imageFit:
             ImageFit.values.asNameMap()[map['imageFit'] as String? ?? ''] ??
                 ImageFit.contain,
+        shuffleOrder: map['shuffleOrder'] as bool? ?? false,
       );
     } on ArgumentError {
       return SlideshowSettings();
@@ -106,6 +108,9 @@ class SlideshowSettings {
   /// How images are displayed.
   final ImageFit imageFit;
 
+  /// Whether the playback order is shuffled.
+  final bool shuffleOrder;
+
   /// Returns the display interval until the next slide.
   ///
   /// In random mode, picks from [randomMinSeconds]-[randomMaxSeconds]
@@ -127,6 +132,7 @@ class SlideshowSettings {
         'transitionEffect': transitionEffect.name,
         'backgroundColor': backgroundColorValue,
         'imageFit': imageFit.name,
+        'shuffleOrder': shuffleOrder,
       };
 
   /// Returns a copy with only the given fields changed. Values are validated.
@@ -138,6 +144,7 @@ class SlideshowSettings {
     TransitionEffect? transitionEffect,
     int? backgroundColorValue,
     ImageFit? imageFit,
+    bool? shuffleOrder,
   }) {
     return SlideshowSettings(
       intervalSeconds: intervalSeconds ?? this.intervalSeconds,
@@ -147,6 +154,7 @@ class SlideshowSettings {
       transitionEffect: transitionEffect ?? this.transitionEffect,
       backgroundColorValue: backgroundColorValue ?? this.backgroundColorValue,
       imageFit: imageFit ?? this.imageFit,
+      shuffleOrder: shuffleOrder ?? this.shuffleOrder,
     );
   }
 
@@ -172,7 +180,8 @@ class SlideshowSettings {
       other.randomMaxSeconds == randomMaxSeconds &&
       other.transitionEffect == transitionEffect &&
       other.backgroundColorValue == backgroundColorValue &&
-      other.imageFit == imageFit;
+      other.imageFit == imageFit &&
+      other.shuffleOrder == shuffleOrder;
 
   @override
   int get hashCode => Object.hash(
@@ -183,5 +192,6 @@ class SlideshowSettings {
         transitionEffect,
         backgroundColorValue,
         imageFit,
+        shuffleOrder,
       );
 }
