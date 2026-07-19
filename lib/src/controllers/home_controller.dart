@@ -64,6 +64,19 @@ class HomeController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Reloads the directory's image list and deselects images that no longer
+  /// exist. Existing selections are kept. Does nothing when no directory is
+  /// Does nothing.
+  Future<void> refreshImages() async {
+    final path = _directoryPath;
+    if (path == null) {
+      return;
+    }
+    _images = await _imageDirectoryService.listImages(path);
+    _selectedImages.removeWhere((image) => !_images.contains(image));
+    notifyListeners();
+  }
+
   /// Toggles the selection state of a single image.
   void toggleSelection(String path) {
     if (!_selectedImages.remove(path)) {

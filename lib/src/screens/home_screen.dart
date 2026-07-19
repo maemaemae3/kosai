@@ -39,8 +39,8 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  void _startSlideshow(BuildContext context) {
-    Navigator.of(context).push(
+  Future<void> _startSlideshow(BuildContext context) async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SlideshowScreen(
           imagePaths: controller.selectedInOrder,
@@ -50,6 +50,8 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
     );
+    // Keep the list fresh even when images were deleted during the slideshow
+    await controller.refreshImages();
   }
 
   @override

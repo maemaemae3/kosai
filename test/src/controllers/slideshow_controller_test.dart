@@ -179,6 +179,279 @@ void main() {
     });
   });
 
+  group('SlideshowController 履歴巻き戻し', () {
+    test('初期状態では巻き戻せない', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+
+      expect(sut.canGoBack, isFalse);
+    });
+
+    test('advance後は巻き戻せる', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+
+      sut.advance();
+
+      expect(sut.canGoBack, isTrue);
+    });
+
+    test('goBackで直前に表示した画像に戻る', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+
+      final result = sut.goBack();
+
+      expect(result, 0);
+    });
+
+    test('goBackを繰り返すと最初の画像まで戻れる', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+      sut.advance();
+
+      sut.goBack();
+      sut.goBack();
+
+      expect(sut.currentIndex, 0);
+      expect(sut.canGoBack, isFalse);
+    });
+
+    test('巻き戻せない状態でgoBackするとStateError', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+
+      expect(sut.goBack, throwsStateError);
+    });
+
+    test('シャッフル時は実際に表示した順の逆順で戻る', () {
+      final sut = SlideshowController(
+        imageCount: 5,
+        settings: SlideshowSettings(shuffleOrder: true),
+        random: Random(42),
+      );
+      final shown = [sut.currentIndex, sut.advance(), sut.advance()];
+
+      expect(sut.goBack(), shown[1]);
+      expect(sut.goBack(), shown[0]);
+    });
+
+    test('巻き戻した後のadvanceは表示した履歴どおりに再前進する', () {
+      final sut = SlideshowController(
+        imageCount: 5,
+        settings: SlideshowSettings(shuffleOrder: true),
+        random: Random(42),
+      );
+      final shown = [sut.currentIndex, sut.advance(), sut.advance()];
+      sut.goBack();
+      sut.goBack();
+
+      expect(sut.advance(), shown[1]);
+      expect(sut.advance(), shown[2]);
+    });
+
+    test('履歴の先端まで進んだ後のadvanceは次の新しい画像に進む', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+      sut.goBack();
+      sut.advance();
+
+      expect(sut.advance(), 2);
+    });
+  });
+
+  group('SlideshowController 先読みインデックス', () {
+    test('nextIndexは次にadvanceで表示されるインデックスを返す', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+
+      expect(sut.nextIndex, 1);
+    });
+
+    test('末尾のnextIndexは先頭に戻る', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+      sut.advance();
+
+      expect(sut.nextIndex, 0);
+    });
+
+    test('巻き戻し中のnextIndexは履歴上の次を返す', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+      sut.goBack();
+
+      expect(sut.nextIndex, 1);
+    });
+
+    test('シャッフル時もnextIndexはadvanceの結果と一致する', () {
+      final sut = SlideshowController(
+        imageCount: 5,
+        settings: SlideshowSettings(shuffleOrder: true),
+        random: Random(42),
+      );
+
+      for (var i = 0; i < 12; i++) {
+        final peeked = sut.nextIndex;
+
+        expect(sut.advance(), peeked);
+      }
+    });
+
+    test('nextIndexを読んでも再生順は変わらない', () {
+      final plain = SlideshowController(
+        imageCount: 5,
+        settings: SlideshowSettings(shuffleOrder: true),
+        random: Random(7),
+      );
+      final peeking = SlideshowController(
+        imageCount: 5,
+        settings: SlideshowSettings(shuffleOrder: true),
+        random: Random(7),
+      );
+
+      for (var i = 0; i < 12; i++) {
+        peeking.nextIndex;
+
+        expect(peeking.advance(), plain.advance());
+      }
+    });
+
+    test('previousIndexは直前に表示した画像を返す', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+
+      expect(sut.previousIndex, 0);
+    });
+
+    test('履歴がないときpreviousIndexはnull', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+
+      expect(sut.previousIndex, isNull);
+    });
+  });
+
+  group('SlideshowController 画像削除', () {
+    test('removeCurrentで画像数が1減る', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+
+      sut.removeCurrent();
+
+      expect(sut.imageCount, 2);
+    });
+
+    test('removeCurrentで次の画像に進む（後続のインデックスは詰められる）', () {
+      // Remove 0 from [0,1,2] -> show the head of the remaining [old 1, old 2] (new 0)
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+
+      sut.removeCurrent();
+
+      expect(sut.currentIndex, 0);
+      expect(sut.advance(), 1);
+    });
+
+    test('削除した画像は履歴からも除かれgoBackで戻らない', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+
+      sut.removeCurrent();
+
+      // Showing old 2 (new 1). goBack returns to old 0, not old 1
+      expect(sut.currentIndex, 1);
+      expect(sut.goBack(), 0);
+      expect(sut.canGoBack, isFalse);
+    });
+
+    test('巻き戻し中に削除すると履歴上の次の画像に進む', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+      sut.advance();
+      sut.goBack();
+
+      // Delete while showing old 1 -> show old 2 (new 1), which was next in the history
+      sut.removeCurrent();
+
+      expect(sut.currentIndex, 1);
+    });
+
+    test('最後の1枚を削除するとisEmptyになる', () {
+      final sut = SlideshowController(
+        imageCount: 1,
+        settings: SlideshowSettings(),
+      );
+
+      sut.removeCurrent();
+
+      expect(sut.isEmpty, isTrue);
+    });
+
+    test('削除するまではisEmptyではない', () {
+      final sut = SlideshowController(
+        imageCount: 1,
+        settings: SlideshowSettings(),
+      );
+
+      expect(sut.isEmpty, isFalse);
+    });
+
+    test('シャッフル時も削除後の1サイクルに重複がない', () {
+      final sut = SlideshowController(
+        imageCount: 5,
+        settings: SlideshowSettings(shuffleOrder: true),
+        random: Random(42),
+      );
+
+      sut.removeCurrent();
+
+      final shown = <int>{sut.currentIndex};
+      for (var i = 0; i < 3; i++) {
+        shown.add(sut.advance());
+      }
+      expect(shown, {0, 1, 2, 3});
+    });
+  });
+
   group('SlideshowController 表示間隔', () {
     test('固定間隔では設定した秒数を返す', () {
       final sut = SlideshowController(

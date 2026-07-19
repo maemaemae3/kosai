@@ -146,6 +146,52 @@ void main() {
     });
   });
 
+  group('HomeController 画像一覧の再読み込み', () {
+    test('refreshImagesで一覧が最新の内容に更新される', () async {
+      final imagesByPath = {
+        '/photos': ['/photos/a.jpg', '/photos/b.jpg', '/photos/c.jpg'],
+      };
+      final sut = createController(imagesByPath: imagesByPath);
+      await sut.pickDirectory();
+      imagesByPath['/photos'] = ['/photos/a.jpg', '/photos/c.jpg'];
+
+      await sut.refreshImages();
+
+      expect(sut.images, ['/photos/a.jpg', '/photos/c.jpg']);
+    });
+
+    test('refreshImagesで存在しなくなった画像は選択から外れる', () async {
+      final imagesByPath = {
+        '/photos': ['/photos/a.jpg', '/photos/b.jpg', '/photos/c.jpg'],
+      };
+      final sut = createController(imagesByPath: imagesByPath);
+      await sut.pickDirectory();
+      imagesByPath['/photos'] = ['/photos/a.jpg', '/photos/c.jpg'];
+
+      await sut.refreshImages();
+
+      expect(sut.selectedImages, {'/photos/a.jpg', '/photos/c.jpg'});
+    });
+
+    test('refreshImagesは既存の選択解除を維持する', () async {
+      final sut = createController();
+      await sut.pickDirectory();
+      sut.toggleSelection('/photos/b.jpg');
+
+      await sut.refreshImages();
+
+      expect(sut.selectedImages.contains('/photos/b.jpg'), isFalse);
+    });
+
+    test('ディレクトリ未選択のrefreshImagesは何もしない', () async {
+      final sut = createController();
+
+      await sut.refreshImages();
+
+      expect(sut.images, isEmpty);
+    });
+  });
+
   group('HomeController スライドショー開始可否', () {
     test('画像が選択されていれば開始できる', () async {
       final sut = createController();

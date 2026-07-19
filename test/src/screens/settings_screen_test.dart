@@ -120,6 +120,62 @@ void main() {
     });
   });
 
+  group('SettingsScreen 高度な設定', () {
+    testWidgets('開くとキャッシュサイズとエフェクト時間が表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+
+      await tester.scrollUntilVisible(find.text('高度な設定'), 100);
+      await tester.tap(find.text('高度な設定'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('100MB'), findsOneWidget);
+      expect(find.text('400ms'), findsOneWidget);
+    });
+
+    testWidgets('キャッシュサイズの変更が保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await tester.scrollUntilVisible(find.text('高度な設定'), 100);
+      await tester.tap(find.text('高度な設定'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(SettingsScreen.cacheSizeSliderKey),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.byKey(SettingsScreen.cacheSizeSliderKey),
+        const Offset(600, 0),
+      );
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.imageCacheMegabytes, SlideshowSettings.maxCacheMegabytes);
+    });
+
+    testWidgets('エフェクト時間の変更が保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await tester.scrollUntilVisible(find.text('高度な設定'), 100);
+      await tester.tap(find.text('高度な設定'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(SettingsScreen.transitionMillisSliderKey),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.byKey(SettingsScreen.transitionMillisSliderKey),
+        const Offset(600, 0),
+      );
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.transitionMillis, SlideshowSettings.maxTransitionMillis);
+    });
+  });
+
   group('SettingsScreen カスタム背景色', () {
     testWidgets('保存済みのカスタム色が表示される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());

@@ -32,6 +32,9 @@ class SettingsScreen extends StatefulWidget {
   static const Key addColorButtonKey = Key('settings_add_color_button');
   static const Key colorPickerApplyKey = Key('settings_color_picker_apply');
   static const Key themeModeSelectorKey = Key('settings_theme_mode_selector');
+  static const Key cacheSizeSliderKey = Key('settings_cache_size_slider');
+  static const Key transitionMillisSliderKey =
+      Key('settings_transition_millis_slider');
 
   final SettingsRepository repository;
   final ThemeController themeController;
@@ -89,6 +92,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildFitSection(settings),
                 const Divider(),
                 _buildThemeSection(),
+                const Divider(),
+                _buildAdvancedSection(settings),
               ],
             ),
     );
@@ -335,6 +340,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (current != null) {
       await _update(current.copyWith(backgroundColorValue: value));
     }
+  }
+
+  /// Advanced settings (effect duration, image cache size).
+  /// Collapsed by default since it rarely needs changing.
+  Widget _buildAdvancedSection(SlideshowSettings settings) {
+    return ExpansionTile(
+      title: const Text('高度な設定'),
+      children: [
+        const ListTile(title: Text('エフェクト時間')),
+        ListTile(
+          title: Slider(
+            key: SettingsScreen.transitionMillisSliderKey,
+            min: SlideshowSettings.minTransitionMillis.toDouble(),
+            max: SlideshowSettings.maxTransitionMillis.toDouble(),
+            divisions: (SlideshowSettings.maxTransitionMillis -
+                    SlideshowSettings.minTransitionMillis) ~/
+                100,
+            value: settings.transitionMillis.toDouble(),
+            onChanged: (value) =>
+                _update(settings.copyWith(transitionMillis: value.round())),
+          ),
+          trailing: Text('${settings.transitionMillis}ms'),
+        ),
+        const ListTile(
+          title: Text('画像キャッシュサイズ'),
+          subtitle: Text('前後の画像の先読みに使うメモリの上限です'),
+        ),
+        ListTile(
+          title: Slider(
+            key: SettingsScreen.cacheSizeSliderKey,
+            min: SlideshowSettings.minCacheMegabytes.toDouble(),
+            max: SlideshowSettings.maxCacheMegabytes.toDouble(),
+            divisions: (SlideshowSettings.maxCacheMegabytes -
+                    SlideshowSettings.minCacheMegabytes) ~/
+                50,
+            value: settings.imageCacheMegabytes.toDouble(),
+            onChanged: (value) =>
+                _update(settings.copyWith(imageCacheMegabytes: value.round())),
+          ),
+          trailing: Text('${settings.imageCacheMegabytes}MB'),
+        ),
+      ],
+    );
   }
 
   Widget _buildFitSection(SlideshowSettings settings) {

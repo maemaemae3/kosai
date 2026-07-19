@@ -59,6 +59,18 @@ void main() {
 
       expect(sut.shuffleOrder, isFalse);
     });
+
+    test('画像キャッシュサイズは100MB', () {
+      final sut = SlideshowSettings();
+
+      expect(sut.imageCacheMegabytes, 100);
+    });
+
+    test('遷移エフェクト時間は400ミリ秒', () {
+      final sut = SlideshowSettings();
+
+      expect(sut.transitionMillis, 400);
+    });
   });
 
   group('SlideshowSettings 境界値検証', () {
@@ -113,6 +125,58 @@ void main() {
       final sut = SlideshowSettings(randomMinSeconds: 7, randomMaxSeconds: 7);
 
       expect(sut.randomMinSeconds, 7);
+    });
+
+    test('キャッシュサイズ50MBは許容される', () {
+      final sut = SlideshowSettings(imageCacheMegabytes: 50);
+
+      expect(sut.imageCacheMegabytes, 50);
+    });
+
+    test('キャッシュサイズ1000MBは許容される', () {
+      final sut = SlideshowSettings(imageCacheMegabytes: 1000);
+
+      expect(sut.imageCacheMegabytes, 1000);
+    });
+
+    test('キャッシュサイズ49MBでArgumentError', () {
+      expect(
+        () => SlideshowSettings(imageCacheMegabytes: 49),
+        throwsArgumentError,
+      );
+    });
+
+    test('キャッシュサイズ1001MBでArgumentError', () {
+      expect(
+        () => SlideshowSettings(imageCacheMegabytes: 1001),
+        throwsArgumentError,
+      );
+    });
+
+    test('エフェクト時間100ミリ秒は許容される', () {
+      final sut = SlideshowSettings(transitionMillis: 100);
+
+      expect(sut.transitionMillis, 100);
+    });
+
+    test('エフェクト時間2000ミリ秒は許容される', () {
+      final sut = SlideshowSettings(transitionMillis: 2000);
+
+      expect(sut.transitionMillis, 2000);
+    });
+
+    test('エフェクト時間99ミリ秒でArgumentError', () {
+      expect(
+        () => SlideshowSettings(transitionMillis: 99),
+        throwsArgumentError,
+      );
+    });
+
+    test('エフェクト時間2001ミリ秒でArgumentError', () {
+      expect(
+        () => SlideshowSettings(transitionMillis: 2001),
+        throwsArgumentError,
+      );
     });
   });
 
@@ -188,6 +252,8 @@ void main() {
         backgroundColorValue: 0xFFFFFFFF,
         imageFit: ImageFit.cover,
         shuffleOrder: true,
+        imageCacheMegabytes: 500,
+        transitionMillis: 800,
       );
 
       final result = SlideshowSettings.fromMap(original.toMap());
@@ -240,6 +306,22 @@ void main() {
       final result = sut.copyWith(shuffleOrder: true);
 
       expect(result.shuffleOrder, isTrue);
+    });
+
+    test('画像キャッシュサイズを変更できる', () {
+      final sut = SlideshowSettings();
+
+      final result = sut.copyWith(imageCacheMegabytes: 200);
+
+      expect(result.imageCacheMegabytes, 200);
+    });
+
+    test('エフェクト時間を変更できる', () {
+      final sut = SlideshowSettings();
+
+      final result = sut.copyWith(transitionMillis: 1000);
+
+      expect(result.transitionMillis, 1000);
     });
   });
 }

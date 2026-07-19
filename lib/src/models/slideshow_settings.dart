@@ -42,6 +42,8 @@ class SlideshowSettings {
     this.backgroundColorValue = 0xFF000000,
     this.imageFit = ImageFit.contain,
     this.shuffleOrder = false,
+    this.imageCacheMegabytes = 100,
+    this.transitionMillis = 400,
   }) {
     _checkRange('intervalSeconds', intervalSeconds);
     _checkRange('randomMinSeconds', randomMinSeconds);
@@ -51,6 +53,22 @@ class SlideshowSettings {
         randomMinSeconds,
         'randomMinSeconds',
         'must not exceed randomMaxSeconds ($randomMaxSeconds)',
+      );
+    }
+    if (imageCacheMegabytes < minCacheMegabytes ||
+        imageCacheMegabytes > maxCacheMegabytes) {
+      throw ArgumentError.value(
+        imageCacheMegabytes,
+        'imageCacheMegabytes',
+        'must be between $minCacheMegabytes and $maxCacheMegabytes',
+      );
+    }
+    if (transitionMillis < minTransitionMillis ||
+        transitionMillis > maxTransitionMillis) {
+      throw ArgumentError.value(
+        transitionMillis,
+        'transitionMillis',
+        'must be between $minTransitionMillis and $maxTransitionMillis',
       );
     }
   }
@@ -73,6 +91,8 @@ class SlideshowSettings {
             ImageFit.values.asNameMap()[map['imageFit'] as String? ?? ''] ??
                 ImageFit.contain,
         shuffleOrder: map['shuffleOrder'] as bool? ?? false,
+        imageCacheMegabytes: _readInt(map, 'imageCacheMegabytes', 100),
+        transitionMillis: _readInt(map, 'transitionMillis', 400),
       );
     } on ArgumentError {
       return SlideshowSettings();
@@ -86,6 +106,18 @@ class SlideshowSettings {
 
   /// Maximum configurable seconds.
   static const int maxSeconds = 600;
+
+  /// Lower bound of the configurable image cache size (MB).
+  static const int minCacheMegabytes = 50;
+
+  /// Upper bound of the configurable image cache size (MB).
+  static const int maxCacheMegabytes = 1000;
+
+  /// Lower bound of the configurable transition duration (milliseconds).
+  static const int minTransitionMillis = 100;
+
+  /// Upper bound of the configurable transition duration (milliseconds).
+  static const int maxTransitionMillis = 2000;
 
   /// Display interval in fixed mode (seconds).
   final int intervalSeconds;
@@ -111,6 +143,17 @@ class SlideshowSettings {
   /// Whether the playback order is shuffled.
   final bool shuffleOrder;
 
+  /// Upper limit of the image cache (MB). Affects how many pre-cached images are retained.
+  final int imageCacheMegabytes;
+
+  /// Duration of the transition effect (milliseconds).
+  final int transitionMillis;
+
+  /// Duration of the transition effect. Zero for [TransitionEffect.none].
+  Duration get transitionDuration => transitionEffect == TransitionEffect.none
+      ? Duration.zero
+      : Duration(milliseconds: transitionMillis);
+
   /// Returns the display interval until the next slide.
   ///
   /// In random mode, picks from [randomMinSeconds]-[randomMaxSeconds]
@@ -133,6 +176,8 @@ class SlideshowSettings {
         'backgroundColor': backgroundColorValue,
         'imageFit': imageFit.name,
         'shuffleOrder': shuffleOrder,
+        'imageCacheMegabytes': imageCacheMegabytes,
+        'transitionMillis': transitionMillis,
       };
 
   /// Returns a copy with only the given fields changed. Values are validated.
@@ -145,6 +190,8 @@ class SlideshowSettings {
     int? backgroundColorValue,
     ImageFit? imageFit,
     bool? shuffleOrder,
+    int? imageCacheMegabytes,
+    int? transitionMillis,
   }) {
     return SlideshowSettings(
       intervalSeconds: intervalSeconds ?? this.intervalSeconds,
@@ -155,6 +202,8 @@ class SlideshowSettings {
       backgroundColorValue: backgroundColorValue ?? this.backgroundColorValue,
       imageFit: imageFit ?? this.imageFit,
       shuffleOrder: shuffleOrder ?? this.shuffleOrder,
+      imageCacheMegabytes: imageCacheMegabytes ?? this.imageCacheMegabytes,
+      transitionMillis: transitionMillis ?? this.transitionMillis,
     );
   }
 
@@ -181,7 +230,9 @@ class SlideshowSettings {
       other.transitionEffect == transitionEffect &&
       other.backgroundColorValue == backgroundColorValue &&
       other.imageFit == imageFit &&
-      other.shuffleOrder == shuffleOrder;
+      other.shuffleOrder == shuffleOrder &&
+      other.imageCacheMegabytes == imageCacheMegabytes &&
+      other.transitionMillis == transitionMillis;
 
   @override
   int get hashCode => Object.hash(
@@ -193,5 +244,7 @@ class SlideshowSettings {
         backgroundColorValue,
         imageFit,
         shuffleOrder,
+        imageCacheMegabytes,
+        transitionMillis,
       );
 }

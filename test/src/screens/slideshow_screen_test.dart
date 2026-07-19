@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kosai/src/controllers/theme_controller.dart';
 import 'package:kosai/src/models/slideshow_settings.dart';
 import 'package:kosai/src/screens/slideshow_screen.dart';
+import 'package:kosai/src/services/image_cache_service.dart';
+import 'package:kosai/src/services/image_file_service.dart';
 import 'package:kosai/src/services/screen_awake_service.dart';
 import 'package:kosai/src/services/settings_repository.dart';
 
@@ -26,11 +28,34 @@ class SpyScreenAwakeService implements ScreenAwakeService {
   }
 }
 
+/// Spy ImageFileService that records the deleted paths
+class SpyImageFileService implements ImageFileService {
+  final List<String> deletedPaths = [];
+
+  @override
+  Future<void> delete(String path) async {
+    deletedPaths.add(path);
+  }
+}
+
+/// Spy ImageCacheService that records the applied cache sizes
+class SpyImageCacheService implements ImageCacheService {
+  final List<int> appliedMegabytes = [];
+
+  @override
+  void setMaximumSizeMegabytes(int megabytes) {
+    appliedMegabytes.add(megabytes);
+  }
+}
+
 void main() {
   Future<SpyScreenAwakeService> pumpSlideshow(
     WidgetTester tester, {
     List<String> imagePaths = const ['a.jpg', 'b.jpg'],
     SlideshowSettings? settings,
+    SpyImageFileService? imageFileService,
+    List<String>? precachedPaths,
+    SpyImageCacheService? imageCacheService,
   }) async {
     final repository = SettingsRepository(InMemoryKeyValueStore());
     if (settings != null) {
@@ -44,11 +69,22 @@ void main() {
           settingsRepository: repository,
           themeController: ThemeController(repository),
           screenAwakeService: screenAwake,
+          imageFileService: imageFileService ?? SpyImageFileService(),
+          imageCacheService: imageCacheService ?? SpyImageCacheService(),
+          imagePrecacher: (context, provider) async {
+            precachedPaths?.add((provider as FileImage).file.path);
+          },
         ),
       ),
     );
     await tester.pump();
     return screenAwake;
+  }
+
+  // Tap to show the control buttons
+  Future<void> showControls(WidgetTester tester) async {
+    await tester.tap(find.byKey(SlideshowScreen.gestureKey));
+    await tester.pump();
   }
 
   // Dispose the screen to release pending timers
@@ -141,13 +177,389 @@ void main() {
     testWidgets('タップで戻る・設定ボタンが表示される', (tester) async {
       await pumpSlideshow(tester);
 
-      await tester.tap(find.byKey(SlideshowScreen.gestureKey));
-      await tester.pump();
+      await showControls(tester);
 
       expect(find.byIcon(Icons.arrow_back), findsOneWidget);
       expect(find.byIcon(Icons.settings), findsOneWidget);
 
       await tearDownScreen(tester);
+    });
+
+    testWidgets('タップで前へ・一時停止・次へ・削除ボタンが表示される', (tester) async {
+      await pumpSlideshow(tester);
+
+      await showControls(tester);
+
+      expect(find.byIcon(Icons.skip_previous), findsOneWidget);
+      expect(find.byIcon(Icons.pause), findsOneWidget);
+      expect(find.byIcon(Icons.skip_next), findsOneWidget);
+      expect(find.byIcon(Icons.delete), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+  });
+
+  group('SlideshowScreen 一時停止', () {
+    testWidgets('一時停止すると自動送りが止まる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.none,
+        ),
+      );
+      await showControls(tester);
+
+      await tester.tap(find.byIcon(Icons.pause));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('一時停止中は再生ボタンが表示される', (tester) async {
+      await pumpSlideshow(tester);
+      await showControls(tester);
+
+      await tester.tap(find.byIcon(Icons.pause));
+      await tester.pump();
+
+      expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('再開すると自動送りが再び動く', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.none,
+        ),
+      );
+      await showControls(tester);
+      await tester.tap(find.byIcon(Icons.pause));
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+  });
+
+  group('SlideshowScreen 巻き戻し・送り', () {
+    testWidgets('前へボタンで直前に表示した画像に戻る', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.none,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      await showControls(tester);
+
+      await tester.tap(find.byIcon(Icons.skip_previous));
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('履歴がないとき前へボタンは無効', (tester) async {
+      await pumpSlideshow(tester);
+      await showControls(tester);
+
+      final button = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.skip_previous),
+      );
+
+      expect(button.onPressed, isNull);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('次へボタンで次の画像に進む', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+      );
+      await showControls(tester);
+
+      await tester.tap(find.byIcon(Icons.skip_next));
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('次へボタンはエフェクトなしで即座に切り替わる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.fade),
+      );
+      await showControls(tester);
+
+      await tester.tap(find.byIcon(Icons.skip_next));
+      await tester.pump();
+
+      // With an effect the old image would linger mid-fade; without one it disappears immediately
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
+      expect(find.byKey(const ValueKey('a.jpg')), findsNothing);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('前へボタンはエフェクトなしで即座に切り替わる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.fade),
+      );
+      await showControls(tester);
+      await tester.tap(find.byIcon(Icons.skip_next));
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.skip_previous));
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+      expect(find.byKey(const ValueKey('b.jpg')), findsNothing);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('手動送りの後の自動送りではエフェクトが再び適用される', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.fade,
+        ),
+      );
+      await showControls(tester);
+      await tester.tap(find.byIcon(Icons.skip_next));
+      await tester.pump();
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Both the old and new images exist in the tree while fading
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+  });
+
+  group('SlideshowScreen キャッシュサイズ', () {
+    testWidgets('設定のキャッシュサイズが表示開始時に適用される', (tester) async {
+      final cacheService = SpyImageCacheService();
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(imageCacheMegabytes: 300),
+        imageCacheService: cacheService,
+      );
+
+      expect(cacheService.appliedMegabytes, contains(300));
+
+      await tearDownScreen(tester);
+    });
+  });
+
+  group('SlideshowScreen エフェクト時間', () {
+    testWidgets('設定したエフェクト時間でアニメーションする', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.fade,
+          transitionMillis: 1000,
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+
+      // At the default 400 ms the fade would already be over, but with the
+      // both the old and new images still exist
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byKey(const ValueKey('a.jpg')), findsNothing);
+
+      await tearDownScreen(tester);
+    });
+  });
+
+  group('SlideshowScreen 画像の先読み', () {
+    testWidgets('表示開始時に次の画像が先読みされる', (tester) async {
+      final precached = <String>[];
+      await pumpSlideshow(
+        tester,
+        imagePaths: const ['a.jpg', 'b.jpg', 'c.jpg'],
+        precachedPaths: precached,
+      );
+
+      expect(precached, contains('b.jpg'));
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('自動送り後は前後の画像が先読みされる', (tester) async {
+      final precached = <String>[];
+      await pumpSlideshow(
+        tester,
+        imagePaths: const ['a.jpg', 'b.jpg', 'c.jpg'],
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.none,
+        ),
+        precachedPaths: precached,
+      );
+      precached.clear();
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+
+      expect(precached, containsAll(['a.jpg', 'c.jpg']));
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('巻き戻し後も前後の画像が先読みされる', (tester) async {
+      final precached = <String>[];
+      await pumpSlideshow(
+        tester,
+        imagePaths: const ['a.jpg', 'b.jpg', 'c.jpg'],
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.none,
+        ),
+        precachedPaths: precached,
+      );
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      await showControls(tester);
+      precached.clear();
+
+      await tester.tap(find.byIcon(Icons.skip_previous));
+      await tester.pump();
+
+      expect(precached, contains('b.jpg'));
+
+      await tearDownScreen(tester);
+    });
+  });
+
+  group('SlideshowScreen 画像削除', () {
+    testWidgets('削除ボタンで確認ダイアログにファイル名が表示される', (tester) async {
+      await pumpSlideshow(tester);
+      await showControls(tester);
+
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+
+      expect(find.text('a.jpg'), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('確認ダイアログに画像のプレビューが表示される', (tester) async {
+      await pumpSlideshow(tester);
+      await showControls(tester);
+
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(SlideshowScreen.deletePreviewKey), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('キャンセルするとファイルは削除されない', (tester) async {
+      final fileService = SpyImageFileService();
+      await pumpSlideshow(tester, imageFileService: fileService);
+      await showControls(tester);
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('キャンセル'));
+      await tester.pumpAndSettle();
+
+      expect(fileService.deletedPaths, isEmpty);
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('削除を確定するとファイルが削除され次の画像が表示される', (tester) async {
+      final fileService = SpyImageFileService();
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+        imageFileService: fileService,
+      );
+      await showControls(tester);
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('削除'));
+      await tester.pumpAndSettle();
+
+      expect(fileService.deletedPaths, ['a.jpg']);
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('最後の1枚を削除すると画面が閉じる', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      final fileService = SpyImageFileService();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SlideshowScreen(
+                    imagePaths: const ['a.jpg'],
+                    settingsRepository: repository,
+                    themeController: ThemeController(repository),
+                    screenAwakeService: SpyScreenAwakeService(),
+                    imageFileService: fileService,
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await showControls(tester);
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('削除'));
+      await tester.pumpAndSettle();
+
+      expect(fileService.deletedPaths, ['a.jpg']);
+      expect(find.byType(SlideshowScreen), findsNothing);
     });
   });
 }
