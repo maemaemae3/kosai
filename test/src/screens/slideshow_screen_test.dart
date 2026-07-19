@@ -392,7 +392,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
 
-      // At the default 400 ms the fade would already be over, but with the
+      // At the default 500 ms the fade would already be over, but with the
       // both the old and new images still exist
       expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
       expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);

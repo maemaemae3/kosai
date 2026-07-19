@@ -42,8 +42,8 @@ class SlideshowSettings {
     this.backgroundColorValue = 0xFF000000,
     this.imageFit = ImageFit.contain,
     this.shuffleOrder = false,
-    this.imageCacheMegabytes = 100,
-    this.transitionMillis = 400,
+    this.imageCacheMegabytes = 500,
+    this.transitionMillis = 500,
   }) {
     _checkRange('intervalSeconds', intervalSeconds);
     _checkRange('randomMinSeconds', randomMinSeconds);
@@ -91,8 +91,8 @@ class SlideshowSettings {
             ImageFit.values.asNameMap()[map['imageFit'] as String? ?? ''] ??
                 ImageFit.contain,
         shuffleOrder: map['shuffleOrder'] as bool? ?? false,
-        imageCacheMegabytes: _readInt(map, 'imageCacheMegabytes', 100),
-        transitionMillis: _readInt(map, 'transitionMillis', 400),
+        imageCacheMegabytes: _readInt(map, 'imageCacheMegabytes', 500),
+        transitionMillis: _readInt(map, 'transitionMillis', 500),
       );
     } on ArgumentError {
       return SlideshowSettings();

@@ -32,6 +32,13 @@ void main() {
     return repository;
   }
 
+  // Scroll to and open the advanced settings
+  Future<void> openAdvanced(WidgetTester tester) async {
+    await tester.scrollUntilVisible(find.text('高度な設定'), 100);
+    await tester.tap(find.text('高度な設定'));
+    await tester.pumpAndSettle();
+  }
+
   group('SettingsScreen 表示', () {
     testWidgets('保存済みの秒数が表示される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
@@ -76,7 +83,12 @@ void main() {
     testWidgets('フルスクリーン切替が保存される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await pumpScreen(tester, repository);
+      await openAdvanced(tester);
 
+      await tester.ensureVisible(
+        find.byKey(SettingsScreen.fullscreenSwitchKey),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(SettingsScreen.fullscreenSwitchKey));
       await tester.pumpAndSettle();
 
@@ -121,24 +133,31 @@ void main() {
   });
 
   group('SettingsScreen 高度な設定', () {
-    testWidgets('開くとキャッシュサイズとエフェクト時間が表示される', (tester) async {
+    testWidgets('開くまではフルスクリーン・テーマは表示されない', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+
+      await pumpScreen(tester, repository);
+
+      expect(find.byKey(SettingsScreen.fullscreenSwitchKey), findsNothing);
+      expect(find.byKey(SettingsScreen.themeModeSelectorKey), findsNothing);
+    });
+
+    testWidgets('開くと各項目が表示される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await pumpScreen(tester, repository);
 
-      await tester.scrollUntilVisible(find.text('高度な設定'), 100);
-      await tester.tap(find.text('高度な設定'));
-      await tester.pumpAndSettle();
+      await openAdvanced(tester);
 
-      expect(find.text('100MB'), findsOneWidget);
-      expect(find.text('400ms'), findsOneWidget);
+      expect(find.text('500MB'), findsOneWidget);
+      expect(find.text('500ms'), findsOneWidget);
+      expect(find.byKey(SettingsScreen.fullscreenSwitchKey), findsOneWidget);
+      expect(find.byKey(SettingsScreen.themeModeSelectorKey), findsOneWidget);
     });
 
     testWidgets('キャッシュサイズの変更が保存される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await pumpScreen(tester, repository);
-      await tester.scrollUntilVisible(find.text('高度な設定'), 100);
-      await tester.tap(find.text('高度な設定'));
-      await tester.pumpAndSettle();
+      await openAdvanced(tester);
 
       await tester.ensureVisible(
         find.byKey(SettingsScreen.cacheSizeSliderKey),
@@ -157,9 +176,7 @@ void main() {
     testWidgets('エフェクト時間の変更が保存される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await pumpScreen(tester, repository);
-      await tester.scrollUntilVisible(find.text('高度な設定'), 100);
-      await tester.tap(find.text('高度な設定'));
-      await tester.pumpAndSettle();
+      await openAdvanced(tester);
 
       await tester.ensureVisible(
         find.byKey(SettingsScreen.transitionMillisSliderKey),
@@ -262,10 +279,11 @@ void main() {
   });
 
   group('SettingsScreen テーマ', () {
+    // Open the advanced settings and scroll to the theme selector
     Future<void> scrollToThemeSection(WidgetTester tester) async {
-      await tester.scrollUntilVisible(
+      await openAdvanced(tester);
+      await tester.ensureVisible(
         find.byKey(SettingsScreen.themeModeSelectorKey),
-        200,
       );
       await tester.pumpAndSettle();
     }

@@ -89,10 +89,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(),
                 _buildBackgroundColorSection(settings),
                 const Divider(),
-                _buildFitSection(settings),
-                const Divider(),
-                _buildThemeSection(),
-                const Divider(),
                 _buildAdvancedSection(settings),
               ],
             ),
@@ -342,12 +338,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  /// Advanced settings (effect duration, image cache size).
-  /// Collapsed by default since it rarely needs changing.
+  /// Advanced settings (fullscreen display, theme, effect duration,
+  /// image cache size). Collapsed by default since they rarely need changing.
   Widget _buildAdvancedSection(SlideshowSettings settings) {
     return ExpansionTile(
       title: const Text('高度な設定'),
+      // Remove the top/bottom borders the tile draws when expanded, which
+      // would double up with the surrounding Dividers
+      shape: const Border(),
+      collapsedShape: const Border(),
       children: [
+        _buildFitSection(settings),
+        _buildThemeSection(),
         const ListTile(title: Text('エフェクト時間')),
         ListTile(
           title: Slider(

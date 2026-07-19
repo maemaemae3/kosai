@@ -60,16 +60,16 @@ void main() {
       expect(sut.shuffleOrder, isFalse);
     });
 
-    test('画像キャッシュサイズは100MB', () {
+    test('画像キャッシュサイズは500MB', () {
       final sut = SlideshowSettings();
 
-      expect(sut.imageCacheMegabytes, 100);
+      expect(sut.imageCacheMegabytes, 500);
     });
 
-    test('遷移エフェクト時間は400ミリ秒', () {
+    test('遷移エフェクト時間は500ミリ秒', () {
       final sut = SlideshowSettings();
 
-      expect(sut.transitionMillis, 400);
+      expect(sut.transitionMillis, 500);
     });
   });
 
@@ -252,7 +252,7 @@ void main() {
         backgroundColorValue: 0xFFFFFFFF,
         imageFit: ImageFit.cover,
         shuffleOrder: true,
-        imageCacheMegabytes: 500,
+        imageCacheMegabytes: 300,
         transitionMillis: 800,
       );
 

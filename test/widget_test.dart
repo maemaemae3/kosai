@@ -51,10 +51,13 @@ void main() {
 
       await tester.tap(find.byKey(HomeScreen.settingsButtonKey));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
+      await tester.scrollUntilVisible(find.text('高度な設定'), 100);
+      await tester.tap(find.text('高度な設定'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
         find.byKey(SettingsScreen.themeModeSelectorKey),
-        200,
       );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('ダーク'));
       await tester.pumpAndSettle();
 
