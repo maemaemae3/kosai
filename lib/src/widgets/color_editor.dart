@@ -4,10 +4,10 @@ import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
 import '../models/color_input.dart';
 
-/// Color editor combining a color picker with RGB numeric input.
+/// Color editor styled like a typical color picker.
 ///
-/// Moving the picker updates the R/G/B text box values,
-/// Entering numbers in the text boxes changes the picker's color.
+/// From top to bottom: a saturation/value gradient area, the current color with a hue bar,
+/// and R/G/B numeric input boxes. Changes made anywhere sync to the others,
 /// and [onColorChanged] fires only when the color is valid.
 class ColorEditor extends StatefulWidget {
   const ColorEditor({
@@ -28,7 +28,8 @@ class ColorEditor extends StatefulWidget {
 }
 
 class _ColorEditorState extends State<ColorEditor> {
-  late Color _color = widget.initialColor;
+  // Kept as HSV to preserve the hue (going through RGB loses it near gray)
+  late HSVColor _hsv = HSVColor.fromColor(widget.initialColor);
 
   late final TextEditingController _red;
   late final TextEditingController _green;
@@ -37,7 +38,7 @@ class _ColorEditorState extends State<ColorEditor> {
   @override
   void initState() {
     super.initState();
-    final rgb = rgbTextsOf(_color);
+    final rgb = rgbTextsOf(_hsv.toColor());
     _red = TextEditingController(text: rgb.r);
     _green = TextEditingController(text: rgb.g);
     _blue = TextEditingController(text: rgb.b);
@@ -51,15 +52,15 @@ class _ColorEditorState extends State<ColorEditor> {
     super.dispose();
   }
 
-  void _onPickerChanged(Color color) {
+  void _onPickerChanged(HSVColor hsv) {
     setState(() {
-      _color = color;
+      _hsv = hsv;
     });
-    final rgb = rgbTextsOf(color);
+    final rgb = rgbTextsOf(hsv.toColor());
     _red.text = rgb.r;
     _green.text = rgb.g;
     _blue.text = rgb.b;
-    widget.onColorChanged(color);
+    widget.onColorChanged(hsv.toColor());
   }
 
   void _onFieldEdited() {
@@ -68,35 +69,72 @@ class _ColorEditorState extends State<ColorEditor> {
       return;
     }
     setState(() {
-      _color = color;
+      _hsv = HSVColor.fromColor(color);
     });
     widget.onColorChanged(color);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: .min,
-      children: [
-        ColorPicker(
-          pickerColor: _color,
-          onColorChanged: _onPickerChanged,
-          enableAlpha: false,
-          // The built-in numeric display (with the RGB/HSV/HSL dropdown) is hidden.
-          // the values are shown in the editable R/G/B text boxes below.
-          labelTypes: const [],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            _channelField(ColorEditor.redFieldKey, 'R', _red),
-            const SizedBox(width: 8),
-            _channelField(ColorEditor.greenFieldKey, 'G', _green),
-            const SizedBox(width: 8),
-            _channelField(ColorEditor.blueFieldKey, 'B', _blue),
-          ],
-        ),
-      ],
+    return SizedBox(
+      width: 280,
+      child: Column(
+        mainAxisSize: .min,
+        children: [
+          // Gradient area: saturation (horizontal) x value (vertical)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              height: 200,
+              width: double.infinity,
+              child: ColorPickerArea(
+                _hsv,
+                _onPickerChanged,
+                PaletteType.hsvWithHue,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Current color swatch and hue bar
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: .circle,
+                  color: _hsv.toColor(),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SizedBox(
+                  height: 32,
+                  child: ColorPickerSlider(
+                    TrackType.hue,
+                    _hsv,
+                    _onPickerChanged,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // RGB numeric input
+          Row(
+            children: [
+              _channelField(ColorEditor.redFieldKey, 'R', _red),
+              const SizedBox(width: 8),
+              _channelField(ColorEditor.greenFieldKey, 'G', _green),
+              const SizedBox(width: 8),
+              _channelField(ColorEditor.blueFieldKey, 'B', _blue),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -106,19 +144,30 @@ class _ColorEditorState extends State<ColorEditor> {
     TextEditingController controller,
   ) {
     return Expanded(
-      child: TextField(
-        key: key,
-        controller: controller,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        maxLength: 3,
-        decoration: InputDecoration(
-          labelText: label,
-          counterText: '',
-          border: const OutlineInputBorder(),
-          isDense: true,
-        ),
-        onChanged: (_) => _onFieldEdited(),
+      child: Column(
+        children: [
+          TextField(
+            key: key,
+            controller: controller,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            maxLength: 3,
+            textAlign: .center,
+            decoration: InputDecoration(
+              counterText: '',
+              isDense: true,
+              filled: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide.none,
+              ),
+            ),
+            onChanged: (_) => _onFieldEdited(),
+          ),
+          const SizedBox(height: 4),
+          Text(label, style: Theme.of(context).textTheme.labelSmall),
+        ],
       ),
     );
   }
