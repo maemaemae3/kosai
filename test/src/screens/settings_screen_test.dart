@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kosai/src/models/slideshow_settings.dart';
 import 'package:kosai/src/screens/settings_screen.dart';
 import 'package:kosai/src/services/settings_repository.dart';
+import 'package:kosai/src/widgets/color_editor.dart';
 
 import '../../helpers/in_memory_key_value_store.dart';
 
@@ -160,6 +161,22 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AlertDialog), findsOneWidget);
+    });
+
+    testWidgets('RGBを直接入力して作成した色が保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await tester.tap(find.byKey(SettingsScreen.addColorButtonKey));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(ColorEditor.redFieldKey), '18');
+      await tester.enterText(find.byKey(ColorEditor.greenFieldKey), '52');
+      await tester.enterText(find.byKey(ColorEditor.blueFieldKey), '86');
+      await tester.tap(find.byKey(SettingsScreen.colorPickerApplyKey));
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.backgroundColorValue, 0xFF123456);
     });
 
     testWidgets('ピッカーで決定した色が履歴に追加され背景色になる', (tester) async {

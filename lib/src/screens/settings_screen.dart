@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
 import '../models/custom_color_palette.dart';
 import '../models/slideshow_settings.dart';
 import '../services/settings_repository.dart';
+import '../widgets/color_editor.dart';
 
 /// Background color candidates selectable on the settings screen.
 const List<({String label, int value})> backgroundColorChoices = [
@@ -267,10 +267,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('色を作成'),
         content: SingleChildScrollView(
-          child: ColorPicker(
-            pickerColor: picked,
+          child: ColorEditor(
+            initialColor: picked,
             onColorChanged: (color) => picked = color,
-            enableAlpha: false,
           ),
         ),
         actions: [
