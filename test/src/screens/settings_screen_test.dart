@@ -3,6 +3,8 @@
 // Under test: SettingsScreen
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kosai/src/controllers/theme_controller.dart';
+import 'package:kosai/src/models/app_theme_mode.dart';
 import 'package:kosai/src/models/slideshow_settings.dart';
 import 'package:kosai/src/screens/settings_screen.dart';
 import 'package:kosai/src/services/settings_repository.dart';
@@ -13,10 +15,18 @@ import '../../helpers/in_memory_key_value_store.dart';
 void main() {
   Future<SettingsRepository> pumpScreen(
     WidgetTester tester,
-    SettingsRepository repository,
-  ) async {
+    SettingsRepository repository, {
+    ThemeController? themeController,
+  }) async {
+    final controller = themeController ?? ThemeController(repository);
+    await controller.load();
     await tester.pumpWidget(
-      MaterialApp(home: SettingsScreen(repository: repository)),
+      MaterialApp(
+        home: SettingsScreen(
+          repository: repository,
+          themeController: controller,
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     return repository;
@@ -192,6 +202,63 @@ void main() {
       final saved = await repository.load();
       expect(palette.colors, hasLength(1));
       expect(saved.backgroundColorValue, palette.colors.single);
+    });
+  });
+
+  group('SettingsScreen テーマ', () {
+    Future<void> scrollToThemeSection(WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        find.byKey(SettingsScreen.themeModeSelectorKey),
+        200,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('テーマの選択肢（システム/ライト/ダーク）が表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+
+      await pumpScreen(tester, repository);
+      await scrollToThemeSection(tester);
+
+      expect(find.text('システム'), findsOneWidget);
+      expect(find.text('ライト'), findsOneWidget);
+      expect(find.text('ダーク'), findsOneWidget);
+    });
+
+    testWidgets('保存済みのテーマモードが選択されている', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.saveThemeMode(AppThemeMode.dark);
+
+      await pumpScreen(tester, repository);
+      await scrollToThemeSection(tester);
+
+      final button = tester.widget<SegmentedButton<AppThemeMode>>(
+        find.byKey(SettingsScreen.themeModeSelectorKey),
+      );
+      expect(button.selected, {AppThemeMode.dark});
+    });
+
+    testWidgets('ダークを選ぶとテーマモードが保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await scrollToThemeSection(tester);
+
+      await tester.tap(find.text('ダーク'));
+      await tester.pumpAndSettle();
+
+      expect(await repository.loadThemeMode(), AppThemeMode.dark);
+    });
+
+    testWidgets('ダークを選ぶとコントローラのモードが変わる', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      final controller = ThemeController(repository);
+      await pumpScreen(tester, repository, themeController: controller);
+      await scrollToThemeSection(tester);
+
+      await tester.tap(find.text('ダーク'));
+      await tester.pumpAndSettle();
+
+      expect(controller.mode, AppThemeMode.dark);
     });
   });
 }

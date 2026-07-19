@@ -2,6 +2,7 @@
 //
 // Under test: SettingsRepository
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kosai/src/models/app_theme_mode.dart';
 import 'package:kosai/src/models/slideshow_settings.dart';
 import 'package:kosai/src/services/settings_repository.dart';
 
@@ -105,6 +106,35 @@ void main() {
 
       expect(result.colors, hasLength(20));
       expect(result.colors.contains(0xFF000001), isFalse);
+    });
+  });
+
+  group('SettingsRepository テーマモード', () {
+    test('保存したテーマモードを読み込める', () async {
+      final sut = SettingsRepository(InMemoryKeyValueStore());
+
+      await sut.saveThemeMode(AppThemeMode.dark);
+      final result = await sut.loadThemeMode();
+
+      expect(result, AppThemeMode.dark);
+    });
+
+    test('未保存の状態ではシステムを返す', () async {
+      final sut = SettingsRepository(InMemoryKeyValueStore());
+
+      final result = await sut.loadThemeMode();
+
+      expect(result, AppThemeMode.system);
+    });
+
+    test('不明な値が保存されていてもシステムを返す', () async {
+      final store = InMemoryKeyValueStore();
+      store.values['theme_mode'] = 'unknown';
+      final sut = SettingsRepository(store);
+
+      final result = await sut.loadThemeMode();
+
+      expect(result, AppThemeMode.system);
     });
   });
 }

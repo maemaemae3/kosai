@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../controllers/slideshow_controller.dart';
+import '../controllers/theme_controller.dart';
 import '../models/slideshow_settings.dart';
 import '../services/screen_awake_service.dart';
 import '../services/settings_repository.dart';
@@ -19,6 +20,7 @@ class SlideshowScreen extends StatefulWidget {
     super.key,
     required this.imagePaths,
     required this.settingsRepository,
+    required this.themeController,
     this.screenAwakeService = const WakelockScreenAwakeService(),
   });
 
@@ -27,6 +29,7 @@ class SlideshowScreen extends StatefulWidget {
 
   final List<String> imagePaths;
   final SettingsRepository settingsRepository;
+  final ThemeController themeController;
   final ScreenAwakeService screenAwakeService;
 
   @override
@@ -79,8 +82,10 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
     _timer?.cancel();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            SettingsScreen(repository: widget.settingsRepository),
+        builder: (_) => SettingsScreen(
+          repository: widget.settingsRepository,
+          themeController: widget.themeController,
+        ),
       ),
     );
     if (!mounted) {

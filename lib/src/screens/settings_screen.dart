@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../controllers/theme_controller.dart';
+import '../models/app_theme_mode.dart';
 import '../models/custom_color_palette.dart';
 import '../models/slideshow_settings.dart';
 import '../services/settings_repository.dart';
@@ -17,7 +19,11 @@ const List<({String label, int value})> backgroundColorChoices = [
 ///
 /// Changes are saved to the [SettingsRepository] immediately.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.repository});
+  const SettingsScreen({
+    super.key,
+    required this.repository,
+    required this.themeController,
+  });
 
   static const Key randomSwitchKey = Key('settings_random_switch');
   static const Key fullscreenSwitchKey = Key('settings_fullscreen_switch');
@@ -25,8 +31,10 @@ class SettingsScreen extends StatefulWidget {
   static const Key shuffleSwitchKey = Key('settings_shuffle_switch');
   static const Key addColorButtonKey = Key('settings_add_color_button');
   static const Key colorPickerApplyKey = Key('settings_color_picker_apply');
+  static const Key themeModeSelectorKey = Key('settings_theme_mode_selector');
 
   final SettingsRepository repository;
+  final ThemeController themeController;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -79,8 +87,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildBackgroundColorSection(settings),
                 const Divider(),
                 _buildFitSection(settings),
+                const Divider(),
+                _buildThemeSection(),
               ],
             ),
+    );
+  }
+
+  Widget _buildThemeSection() {
+    return ListenableBuilder(
+      listenable: widget.themeController,
+      builder: (context, _) => Column(
+        crossAxisAlignment: .start,
+        children: [
+          const ListTile(title: Text('テーマ')),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: SegmentedButton<AppThemeMode>(
+              key: SettingsScreen.themeModeSelectorKey,
+              segments: [
+                for (final mode in AppThemeMode.values)
+                  ButtonSegment(value: mode, label: Text(mode.label)),
+              ],
+              selected: {widget.themeController.mode},
+              onSelectionChanged: (selection) =>
+                  widget.themeController.setMode(selection.single),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

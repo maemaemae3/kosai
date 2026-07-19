@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../controllers/home_controller.dart';
+import '../controllers/theme_controller.dart';
 import '../services/screen_awake_service.dart';
 import '../services/settings_repository.dart';
 import 'settings_screen.dart';
@@ -14,6 +15,7 @@ class HomeScreen extends StatelessWidget {
     super.key,
     required this.controller,
     required this.settingsRepository,
+    required this.themeController,
     this.screenAwakeService = const WakelockScreenAwakeService(),
   });
 
@@ -23,12 +25,16 @@ class HomeScreen extends StatelessWidget {
 
   final HomeController controller;
   final SettingsRepository settingsRepository;
+  final ThemeController themeController;
   final ScreenAwakeService screenAwakeService;
 
   void _openSettings(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => SettingsScreen(repository: settingsRepository),
+        builder: (_) => SettingsScreen(
+          repository: settingsRepository,
+          themeController: themeController,
+        ),
       ),
     );
   }
@@ -39,6 +45,7 @@ class HomeScreen extends StatelessWidget {
         builder: (_) => SlideshowScreen(
           imagePaths: controller.selectedInOrder,
           settingsRepository: settingsRepository,
+          themeController: themeController,
           screenAwakeService: screenAwakeService,
         ),
       ),

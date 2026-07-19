@@ -3,6 +3,7 @@
 // Under test: SlideshowScreen
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kosai/src/controllers/theme_controller.dart';
 import 'package:kosai/src/models/slideshow_settings.dart';
 import 'package:kosai/src/screens/slideshow_screen.dart';
 import 'package:kosai/src/services/screen_awake_service.dart';
@@ -41,6 +42,7 @@ void main() {
         home: SlideshowScreen(
           imagePaths: imagePaths,
           settingsRepository: repository,
+          themeController: ThemeController(repository),
           screenAwakeService: screenAwake,
         ),
       ),

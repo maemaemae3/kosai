@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/app_theme_mode.dart';
 import '../models/custom_color_palette.dart';
 import '../models/slideshow_settings.dart';
 
@@ -45,6 +46,8 @@ class SettingsRepository {
 
   static const String _customColorsKey = 'custom_colors';
 
+  static const String _themeModeKey = 'theme_mode';
+
   final KeyValueStore _store;
 
   Future<SlideshowSettings> load() async {
@@ -64,6 +67,15 @@ class SettingsRepository {
 
   Future<void> save(SlideshowSettings settings) =>
       _store.setString(_key, jsonEncode(settings.toMap()));
+
+  /// Loads the theme mode. System when data is missing or unrecognized.
+  Future<AppThemeMode> loadThemeMode() async {
+    final name = await _store.getString(_themeModeKey);
+    return AppThemeMode.values.asNameMap()[name ?? ''] ?? .system;
+  }
+
+  Future<void> saveThemeMode(AppThemeMode mode) =>
+      _store.setString(_themeModeKey, mode.name);
 
   /// Loads the custom background color history. Empty when data is missing or corrupted.
   Future<CustomColorPalette> loadCustomColors() async {

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kosai/src/controllers/home_controller.dart';
+import 'package:kosai/src/controllers/theme_controller.dart';
 import 'package:kosai/src/screens/home_screen.dart';
 import 'package:kosai/src/screens/settings_screen.dart';
 import 'package:kosai/src/screens/slideshow_screen.dart';
@@ -61,11 +62,13 @@ Future<void> pumpHome(
     permissionService: StubMediaPermissionService(granted: permissionGranted),
     imageDirectoryService: FakeImageDirectoryService(images),
   );
+  final repository = SettingsRepository(InMemoryKeyValueStore());
   await tester.pumpWidget(
     MaterialApp(
       home: HomeScreen(
         controller: controller,
-        settingsRepository: SettingsRepository(InMemoryKeyValueStore()),
+        settingsRepository: repository,
+        themeController: ThemeController(repository),
         screenAwakeService: FakeScreenAwakeService(),
       ),
     ),
