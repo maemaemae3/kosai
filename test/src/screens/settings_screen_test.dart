@@ -34,7 +34,10 @@ void main() {
 
   // Scroll to and open the advanced settings
   Future<void> openAdvanced(WidgetTester tester) async {
-    await tester.scrollUntilVisible(find.text('高度な設定'), 100);
+    // With ListView(children:) the off-screen children are already built, so scrollUntilVisible
+    // does not scroll; use ensureVisible to reliably bring the target on screen
+    await tester.ensureVisible(find.text('高度な設定'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('高度な設定'));
     await tester.pumpAndSettle();
   }
@@ -215,13 +218,13 @@ void main() {
       expect(find.text('#123456'), findsOneWidget);
     });
 
-    testWidgets('未選択のカスタム色には色コードが表示されない', (tester) async {
+    testWidgets('未選択のカスタム色にも色コードが表示される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await repository.addCustomColor(0xFF123456);
 
       await pumpScreen(tester, repository);
 
-      expect(find.text('#123456'), findsNothing);
+      expect(find.text('#123456'), findsOneWidget);
     });
 
     testWidgets('カスタム色をタップすると背景色として保存される', (tester) async {

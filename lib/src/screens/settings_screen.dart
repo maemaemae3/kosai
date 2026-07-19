@@ -205,93 +205,93 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const ListTile(title: Text('背景色')),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          child: Column(
+            crossAxisAlignment: .start,
             children: [
-              for (final choice in backgroundColorChoices)
-                ChoiceChip(
-                  avatar: CircleAvatar(
-                    backgroundColor: Color(choice.value),
-                  ),
-                  label: Text(choice.label),
-                  selected: settings.backgroundColorValue == choice.value,
-                  onSelected: (_) => _update(
-                    settings.copyWith(backgroundColorValue: choice.value),
-                  ),
-                ),
-              ActionChip(
-                key: SettingsScreen.addColorButtonKey,
-                avatar: const Icon(Icons.add),
-                label: const Text('色を作成'),
-                onPressed: () => _createColor(settings),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final choice in backgroundColorChoices)
+                    ChoiceChip(
+                      avatar: CircleAvatar(
+                        backgroundColor: Color(choice.value),
+                      ),
+                      label: Text(choice.label),
+                      selected: settings.backgroundColorValue == choice.value,
+                      onSelected: (_) => _update(
+                        settings.copyWith(backgroundColorValue: choice.value),
+                      ),
+                    ),
+                ],
               ),
+              const SizedBox(height: 8),
+              _buildCustomColorFrame(settings),
             ],
           ),
         ),
-        if (_customColors.colors.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final value in _customColors.colors)
-                  _buildCustomColorChip(settings, value),
-              ],
-            ),
-          ),
       ],
     );
   }
 
-  /// Custom color dot chip. Expands sideways while selected to show the color code.
-  Widget _buildCustomColorChip(SlideshowSettings settings, int value) {
-    final selected = settings.backgroundColorValue == value;
+  /// Frame that groups the "create color" button with the created colors.
+  /// The border matches the chips' color and corner radius.
+  Widget _buildCustomColorFrame(SlideshowSettings settings) {
     final colorScheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      key: Key('custom_color_${formatColorCode(value)}'),
-      onTap: () => _update(settings.copyWith(backgroundColorValue: value)),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? colorScheme.primary : Colors.transparent,
-            width: 2,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: .min,
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                shape: .circle,
-                color: Color(value),
-                border: Border.all(color: colorScheme.outlineVariant),
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        border: Border.all(color: colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: .start,
+        children: [
+          InkWell(
+            key: SettingsScreen.addColorButtonKey,
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _createColor(settings),
+            child: const Padding(
+              padding: EdgeInsets.all(8),
+              child: Row(
+                mainAxisSize: .min,
+                children: [
+                  Icon(Icons.add, size: 18),
+                  SizedBox(width: 8),
+                  Text('色を作成'),
+                ],
               ),
             ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              child: selected
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        formatColorCode(value),
-                        style: const TextStyle(fontFamily: 'monospace'),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
+          ),
+          if (_customColors.colors.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final value in _customColors.colors)
+                    _buildCustomColorChip(settings, value),
+                ],
+              ),
             ),
-          ],
-        ),
+        ],
       ),
+    );
+  }
+
+  /// Custom color chip. Looks like the presets and shows the color code as its label.
+  Widget _buildCustomColorChip(SlideshowSettings settings, int value) {
+    return ChoiceChip(
+      key: Key('custom_color_${formatColorCode(value)}'),
+      avatar: CircleAvatar(backgroundColor: Color(value)),
+      label: Text(
+        formatColorCode(value),
+        style: const TextStyle(fontFamily: 'monospace'),
+      ),
+      selected: settings.backgroundColorValue == value,
+      onSelected: (_) =>
+          _update(settings.copyWith(backgroundColorValue: value)),
     );
   }
 

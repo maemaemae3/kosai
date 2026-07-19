@@ -51,7 +51,10 @@ void main() {
 
       await tester.tap(find.byKey(HomeScreen.settingsButtonKey));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('高度な設定'), 100);
+      // With ListView(children:) the off-screen children are already built, so scrollUntilVisible
+      // does not scroll; use ensureVisible to reliably bring the target on screen
+      await tester.ensureVisible(find.text('高度な設定'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('高度な設定'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(
