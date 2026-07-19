@@ -421,6 +421,101 @@ void main() {
     });
   });
 
+  group('SlideshowScreen イージング', () {
+    testWidgets('設定したイージングが遷移に適用される', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          transitionEffect: TransitionEffect.fade,
+          transitionCurve: TransitionCurve.easeInOut,
+        ),
+      );
+
+      final switcher = tester.widget<AnimatedSwitcher>(
+        find.byType(AnimatedSwitcher),
+      );
+      expect(switcher.switchInCurve, Curves.easeInOut);
+      expect(switcher.switchOutCurve, Curves.easeInOut);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('オーバーシュートとフェードの組み合わせでもエラーにならない', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.fade,
+          transitionCurve: TransitionCurve.easeOutBack,
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      // Advance to the late phase of the transition where overshoot pushes the value past 1
+      await tester.pump(const Duration(milliseconds: 450));
+
+      expect(tester.takeException(), isNull);
+
+      await tearDownScreen(tester);
+    });
+  });
+
+  group('SlideshowScreen スライド方向', () {
+    // Current position (as a fraction of screen width) of the SlideTransition moving the given image
+    Offset slideOffsetOf(WidgetTester tester, String path) {
+      final transition = tester.widget<SlideTransition>(
+        find
+            .ancestor(
+              of: find.byKey(ValueKey(path)),
+              matching: find.byType(SlideTransition),
+            )
+            .first,
+      );
+      return transition.position.value;
+    }
+
+    testWidgets('スライド (左) では新画像が右から入り旧画像が左へ抜ける', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.slideLeft,
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // Mid-transition: the new image is on the right (dx > 0) and the old one on the left (dx < 0),
+      // the two flowing left as one
+      expect(slideOffsetOf(tester, 'b.jpg').dx, greaterThan(0));
+      expect(slideOffsetOf(tester, 'a.jpg').dx, lessThan(0));
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('スライド (右) では新画像が左から入り旧画像が右へ抜ける', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.slideRight,
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(slideOffsetOf(tester, 'b.jpg').dx, lessThan(0));
+      expect(slideOffsetOf(tester, 'a.jpg').dx, greaterThan(0));
+
+      await tearDownScreen(tester);
+    });
+  });
+
   group('SlideshowScreen 画像の先読み', () {
     testWidgets('表示開始時に次の画像が先読みされる', (tester) async {
       final precached = <String>[];

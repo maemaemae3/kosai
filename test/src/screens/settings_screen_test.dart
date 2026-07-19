@@ -9,6 +9,7 @@ import 'package:kosai/src/models/slideshow_settings.dart';
 import 'package:kosai/src/screens/settings_screen.dart';
 import 'package:kosai/src/services/settings_repository.dart';
 import 'package:kosai/src/widgets/color_editor.dart';
+import 'package:kosai/src/widgets/curve_preview.dart';
 
 import '../../helpers/in_memory_key_value_store.dart';
 
@@ -43,39 +44,231 @@ void main() {
   }
 
   group('SettingsScreen 表示', () {
-    testWidgets('保存済みの秒数が表示される', (tester) async {
+    testWidgets('間隔プリセットのチップが表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+
+      await pumpScreen(tester, repository);
+
+      expect(find.text('5秒'), findsOneWidget);
+      expect(find.text('10秒'), findsOneWidget);
+      expect(find.text('30秒'), findsOneWidget);
+      expect(find.text('1分'), findsOneWidget);
+      expect(find.text('5分'), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+    });
+
+    testWidgets('保存済みのプリセット秒数のチップが選択されている', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await repository.save(SlideshowSettings(intervalSeconds: 30));
 
       await pumpScreen(tester, repository);
 
-      expect(find.text('30秒'), findsOneWidget);
+      final chip = tester.widget<ChoiceChip>(
+        find.byKey(const Key('interval_preset_30')),
+      );
+      expect(chip.selected, isTrue);
     });
 
-    testWidgets('ランダム無効時は固定秒数のスライダーが表示される', (tester) async {
+    testWidgets('プリセット外の秒数ではカスタムチップが選択され秒数が表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.save(SlideshowSettings(intervalSeconds: 45));
+
+      await pumpScreen(tester, repository);
+
+      final chip = tester.widget<ChoiceChip>(
+        find.byKey(SettingsScreen.customIntervalChipKey),
+      );
+      expect(chip.selected, isTrue);
+      expect(find.text('カスタム（45秒）'), findsOneWidget);
+    });
+
+    testWidgets('プリセット秒数のときカスタムチップに秒数は表示されない', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.save(SlideshowSettings(intervalSeconds: 30));
+
+      await pumpScreen(tester, repository);
+
+      expect(find.text('カスタム'), findsOneWidget);
+      expect(find.textContaining('カスタム（'), findsNothing);
+    });
+
+    testWidgets('ランダム設定は高度な設定を開くまで表示されない', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
 
       await pumpScreen(tester, repository);
 
-      expect(find.byType(Slider), findsOneWidget);
-      expect(find.byType(RangeSlider), findsNothing);
+      expect(find.byKey(SettingsScreen.randomSwitchKey), findsNothing);
+      expect(find.byKey(SettingsScreen.randomRangeTileKey), findsNothing);
     });
 
-    testWidgets('ランダム有効時は範囲スライダーが表示される', (tester) async {
+    testWidgets('ランダム有効時はプリセットチップが無効になる', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await repository.save(SlideshowSettings(useRandomInterval: true));
 
       await pumpScreen(tester, repository);
 
-      expect(find.byType(RangeSlider), findsOneWidget);
+      final chip = tester.widget<ChoiceChip>(
+        find.byKey(const Key('interval_preset_10')),
+      );
+      expect(chip.onSelected, isNull);
+    });
+
+    testWidgets('ランダム有効時はプリセットをタップしても保存されない', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.save(SlideshowSettings(useRandomInterval: true));
+      await pumpScreen(tester, repository);
+
+      await tester.tap(find.text('1分'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.intervalSeconds, SlideshowSettings().intervalSeconds);
+    });
+
+    testWidgets('ランダム有効時はカスタムチップをタップしてもダイアログが開かない', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.save(SlideshowSettings(useRandomInterval: true));
+      await pumpScreen(tester, repository);
+
+      await tester.tap(
+        find.byKey(SettingsScreen.customIntervalChipKey),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('ランダム有効時に案内メッセージが表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.save(SlideshowSettings(useRandomInterval: true));
+
+      await pumpScreen(tester, repository);
+
+      expect(
+        find.byKey(SettingsScreen.intervalDisabledMessageKey),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ランダム無効時は案内メッセージが表示されない', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+
+      await pumpScreen(tester, repository);
+
+      expect(
+        find.byKey(SettingsScreen.intervalDisabledMessageKey),
+        findsNothing,
+      );
     });
   });
 
   group('SettingsScreen 変更の保存', () {
-    testWidgets('ランダム切替が保存される', (tester) async {
+    testWidgets('プリセットをタップすると保存される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await pumpScreen(tester, repository);
 
+      await tester.tap(find.text('1分'));
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.intervalSeconds, 60);
+    });
+
+    testWidgets('カスタムチップをタップすると秒数入力ダイアログが開く', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+
+      await tester.tap(find.byKey(SettingsScreen.customIntervalChipKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.byKey(SettingsScreen.customIntervalFieldKey),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('カスタム秒数を入力して決定すると保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await tester.tap(find.byKey(SettingsScreen.customIntervalChipKey));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(SettingsScreen.customIntervalFieldKey),
+        '45',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(SettingsScreen.customIntervalApplyKey));
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.intervalSeconds, 45);
+    });
+
+    testWidgets('範囲外の秒数では決定ボタンが無効になる', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await tester.tap(find.byKey(SettingsScreen.customIntervalChipKey));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(SettingsScreen.customIntervalFieldKey),
+        '601',
+      );
+      await tester.pumpAndSettle();
+
+      final button = tester.widget<FilledButton>(
+        find.byKey(SettingsScreen.customIntervalApplyKey),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('空欄では決定ボタンが無効になる', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await tester.tap(find.byKey(SettingsScreen.customIntervalChipKey));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(SettingsScreen.customIntervalFieldKey),
+        '',
+      );
+      await tester.pumpAndSettle();
+
+      final button = tester.widget<FilledButton>(
+        find.byKey(SettingsScreen.customIntervalApplyKey),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('カスタム入力をキャンセルすると秒数は変わらない', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.save(SlideshowSettings(intervalSeconds: 30));
+      await pumpScreen(tester, repository);
+      await tester.tap(find.byKey(SettingsScreen.customIntervalChipKey));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(SettingsScreen.customIntervalFieldKey),
+        '45',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('キャンセル'));
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.intervalSeconds, 30);
+    });
+
+    testWidgets('ランダム切替が保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await openAdvanced(tester);
+
+      await tester.ensureVisible(find.byKey(SettingsScreen.randomSwitchKey));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(SettingsScreen.randomSwitchKey));
       await tester.pumpAndSettle();
 
@@ -105,11 +298,11 @@ void main() {
 
       await tester.tap(find.byKey(SettingsScreen.transitionDropdownKey));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('スライド').last);
+      await tester.tap(find.text('スライド (右)').last);
       await tester.pumpAndSettle();
 
       final saved = await repository.load();
-      expect(saved.transitionEffect, TransitionEffect.slide);
+      expect(saved.transitionEffect, TransitionEffect.slideRight);
     });
 
     testWidgets('再生順のランダム切替が保存される', (tester) async {
@@ -155,6 +348,68 @@ void main() {
     });
   });
 
+  group('SettingsScreen イージング', () {
+    // Open the advanced settings and bring the easing row on screen
+    Future<void> showEasingTile(WidgetTester tester) async {
+      await openAdvanced(tester);
+      await tester.ensureVisible(
+        find.byKey(SettingsScreen.easingDropdownKey),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('高度な設定にイージングの選択肢が表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await showEasingTile(tester);
+
+      await tester.tap(find.byKey(SettingsScreen.easingDropdownKey));
+      await tester.pumpAndSettle();
+
+      for (final curve in TransitionCurve.values) {
+        expect(find.text(curve.label), findsWidgets);
+      }
+    });
+
+    testWidgets('イージングの変更が保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await showEasingTile(tester);
+
+      await tester.tap(find.byKey(SettingsScreen.easingDropdownKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('オーバーシュート').last);
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.transitionCurve, TransitionCurve.easeOutBack);
+    });
+
+    testWidgets('選択中のカーブのグラフが横に表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+
+      await showEasingTile(tester);
+
+      final preview = tester.widget<CurvePreview>(find.byType(CurvePreview));
+      expect(preview.curve, TransitionCurve.linear);
+    });
+
+    testWidgets('イージングを変えるとグラフも切り替わる', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await showEasingTile(tester);
+
+      await tester.tap(find.byKey(SettingsScreen.easingDropdownKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('減速').last);
+      await tester.pumpAndSettle();
+
+      final preview = tester.widget<CurvePreview>(find.byType(CurvePreview));
+      expect(preview.curve, TransitionCurve.easeOut);
+    });
+  });
+
   group('SettingsScreen 高度な設定', () {
     testWidgets('開くまではフルスクリーン・テーマ・背景色は表示されない', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
@@ -176,6 +431,119 @@ void main() {
       expect(find.text('500ms'), findsOneWidget);
       expect(find.byKey(SettingsScreen.fullscreenSwitchKey), findsOneWidget);
       expect(find.byKey(SettingsScreen.themeModeSelectorKey), findsOneWidget);
+    });
+
+    testWidgets('開くとランダム間隔スイッチが表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+
+      await openAdvanced(tester);
+
+      expect(find.byKey(SettingsScreen.randomSwitchKey), findsOneWidget);
+    });
+
+    testWidgets('ランダム範囲の現在値が表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.save(SlideshowSettings(useRandomInterval: true));
+      await pumpScreen(tester, repository);
+
+      await openAdvanced(tester);
+
+      expect(find.text('3〜10秒'), findsOneWidget);
+    });
+
+    testWidgets('ランダム無効時は範囲の行がタップできない', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+
+      await openAdvanced(tester);
+
+      final tile = tester.widget<ListTile>(
+        find.byKey(SettingsScreen.randomRangeTileKey),
+      );
+      expect(tile.enabled, isFalse);
+    });
+
+    testWidgets('ランダム範囲を入力して決定すると保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.save(SlideshowSettings(useRandomInterval: true));
+      await pumpScreen(tester, repository);
+      await openAdvanced(tester);
+      await tester.ensureVisible(
+        find.byKey(SettingsScreen.randomRangeTileKey),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(SettingsScreen.randomRangeTileKey));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(SettingsScreen.randomMinFieldKey),
+        '2',
+      );
+      await tester.enterText(
+        find.byKey(SettingsScreen.randomMaxFieldKey),
+        '20',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(SettingsScreen.randomRangeApplyKey));
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.randomMinSeconds, 2);
+      expect(saved.randomMaxSeconds, 20);
+    });
+
+    testWidgets('最小が最大を超える入力では決定ボタンが無効になる', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.save(SlideshowSettings(useRandomInterval: true));
+      await pumpScreen(tester, repository);
+      await openAdvanced(tester);
+      await tester.ensureVisible(
+        find.byKey(SettingsScreen.randomRangeTileKey),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(SettingsScreen.randomRangeTileKey));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(SettingsScreen.randomMinFieldKey),
+        '30',
+      );
+      await tester.enterText(
+        find.byKey(SettingsScreen.randomMaxFieldKey),
+        '10',
+      );
+      await tester.pumpAndSettle();
+
+      final button = tester.widget<FilledButton>(
+        find.byKey(SettingsScreen.randomRangeApplyKey),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('範囲入力をキャンセルすると変わらない', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.save(SlideshowSettings(useRandomInterval: true));
+      await pumpScreen(tester, repository);
+      await openAdvanced(tester);
+      await tester.ensureVisible(
+        find.byKey(SettingsScreen.randomRangeTileKey),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(SettingsScreen.randomRangeTileKey));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(SettingsScreen.randomMinFieldKey),
+        '2',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('キャンセル'));
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.randomMinSeconds, 3);
+      expect(saved.randomMaxSeconds, 10);
     });
 
     testWidgets('キャッシュサイズの変更が保存される', (tester) async {

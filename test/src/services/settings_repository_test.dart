@@ -18,7 +18,7 @@ void main() {
         useRandomInterval: true,
         randomMinSeconds: 2,
         randomMaxSeconds: 120,
-        transitionEffect: TransitionEffect.slide,
+        transitionEffect: TransitionEffect.slideLeft,
         backgroundColorValue: 0xFF123456,
         imageFit: ImageFit.cover,
       );

@@ -74,6 +74,12 @@ void main() {
 
       expect(sut.transitionMillis, 500);
     });
+
+    test('イージングはリニア（従来と同じ動き）', () {
+      final sut = SlideshowSettings();
+
+      expect(sut.transitionCurve, TransitionCurve.linear);
+    });
   });
 
   group('SlideshowSettings 境界値検証', () {
@@ -244,6 +250,25 @@ void main() {
     });
   });
 
+  group('TransitionCurve 表示名', () {
+    test('プリセットはリニア・加速・減速・緩急・オーバーシュートの5種類', () {
+      expect(
+        TransitionCurve.values.map((curve) => curve.label),
+        ['リニア', '加速', '減速', '緩急', 'オーバーシュート'],
+      );
+    });
+  });
+
+  group('TransitionEffect 表示名', () {
+    test('slideLeftの表示名はスライド (左)', () {
+      expect(TransitionEffect.slideLeft.label, 'スライド (左)');
+    });
+
+    test('slideRightの表示名はスライド (右)', () {
+      expect(TransitionEffect.slideRight.label, 'スライド (右)');
+    });
+  });
+
   group('SlideshowSettings シリアライズ', () {
     test('toMapとfromMapで往復できる', () {
       final original = SlideshowSettings(
@@ -251,7 +276,8 @@ void main() {
         useRandomInterval: true,
         randomMinSeconds: 2,
         randomMaxSeconds: 120,
-        transitionEffect: TransitionEffect.slide,
+        transitionEffect: TransitionEffect.slideRight,
+        transitionCurve: TransitionCurve.easeOutBack,
         backgroundColorValue: 0xFFFFFFFF,
         imageFit: ImageFit.cover,
         shuffleOrder: true,
@@ -277,6 +303,22 @@ void main() {
       });
 
       expect(result, SlideshowSettings());
+    });
+
+    test('旧形式のslideはスライド (左)として復元される', () {
+      final result = SlideshowSettings.fromMap(const {
+        'transitionEffect': 'slide',
+      });
+
+      expect(result.transitionEffect, TransitionEffect.slideLeft);
+    });
+
+    test('不明なイージング名はリニアとして復元される', () {
+      final result = SlideshowSettings.fromMap(const {
+        'transitionCurve': 'unknown',
+      });
+
+      expect(result.transitionCurve, TransitionCurve.linear);
     });
   });
 
@@ -325,6 +367,14 @@ void main() {
       final result = sut.copyWith(transitionMillis: 1000);
 
       expect(result.transitionMillis, 1000);
+    });
+
+    test('イージングを変更できる', () {
+      final sut = SlideshowSettings();
+
+      final result = sut.copyWith(transitionCurve: TransitionCurve.easeInOut);
+
+      expect(result.transitionCurve, TransitionCurve.easeInOut);
     });
   });
 }

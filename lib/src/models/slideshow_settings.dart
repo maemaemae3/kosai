@@ -4,10 +4,41 @@ import 'dart:math';
 enum TransitionEffect {
   none('なし'),
   fade('フェード'),
-  slide('スライド'),
+
+  /// The screen flows left: the old image exits left, the new one enters from the right.
+  slideLeft('スライド (左)'),
+
+  /// The screen flows right: the old image exits right, the new one enters from the left.
+  slideRight('スライド (右)'),
   zoom('ズーム');
 
   const TransitionEffect(this.label);
+
+  /// Display name on the settings screen.
+  final String label;
+}
+
+/// Easing (speed change) presets for the transition effect.
+///
+/// The mapping to Flutter's Curve lives on the widget side
+/// (the extension in widgets/curve_preview.dart); the model only holds the name.
+enum TransitionCurve {
+  /// Constant speed.
+  linear('リニア'),
+
+  /// Starts slowly and speeds up in the second half.
+  easeIn('加速'),
+
+  /// Starts fast and slows down in the second half.
+  easeOut('減速'),
+
+  /// Starts slowly, speeds up midway, and slows down again at the end.
+  easeInOut('緩急'),
+
+  /// Overshoots, then comes back and settles.
+  easeOutBack('オーバーシュート');
+
+  const TransitionCurve(this.label);
 
   /// Display name on the settings screen.
   final String label;
@@ -39,6 +70,7 @@ class SlideshowSettings {
     this.randomMinSeconds = 3,
     this.randomMaxSeconds = 10,
     this.transitionEffect = TransitionEffect.fade,
+    this.transitionCurve = TransitionCurve.linear,
     this.backgroundColorValue = systemBackgroundColorValue,
     this.imageFit = ImageFit.contain,
     this.shuffleOrder = false,
@@ -83,9 +115,10 @@ class SlideshowSettings {
         useRandomInterval: map['useRandomInterval'] as bool? ?? false,
         randomMinSeconds: _readInt(map, 'randomMinSeconds', 3),
         randomMaxSeconds: _readInt(map, 'randomMaxSeconds', 10),
-        transitionEffect: TransitionEffect.values
-                .asNameMap()[map['transitionEffect'] as String? ?? ''] ??
-            TransitionEffect.fade,
+        transitionEffect: _readTransitionEffect(map['transitionEffect']),
+        transitionCurve: TransitionCurve.values
+                .asNameMap()[map['transitionCurve'] as String? ?? ''] ??
+            TransitionCurve.linear,
         backgroundColorValue:
             _readInt(map, 'backgroundColor', systemBackgroundColorValue),
         imageFit:
@@ -139,6 +172,9 @@ class SlideshowSettings {
   /// Transition effect used when switching slides.
   final TransitionEffect transitionEffect;
 
+  /// Easing of the transition effect.
+  final TransitionCurve transitionCurve;
+
   /// Background color of the slideshow screen (ARGB value).
   final int backgroundColorValue;
 
@@ -178,6 +214,7 @@ class SlideshowSettings {
         'randomMinSeconds': randomMinSeconds,
         'randomMaxSeconds': randomMaxSeconds,
         'transitionEffect': transitionEffect.name,
+        'transitionCurve': transitionCurve.name,
         'backgroundColor': backgroundColorValue,
         'imageFit': imageFit.name,
         'shuffleOrder': shuffleOrder,
@@ -192,6 +229,7 @@ class SlideshowSettings {
     int? randomMinSeconds,
     int? randomMaxSeconds,
     TransitionEffect? transitionEffect,
+    TransitionCurve? transitionCurve,
     int? backgroundColorValue,
     ImageFit? imageFit,
     bool? shuffleOrder,
@@ -204,6 +242,7 @@ class SlideshowSettings {
       randomMinSeconds: randomMinSeconds ?? this.randomMinSeconds,
       randomMaxSeconds: randomMaxSeconds ?? this.randomMaxSeconds,
       transitionEffect: transitionEffect ?? this.transitionEffect,
+      transitionCurve: transitionCurve ?? this.transitionCurve,
       backgroundColorValue: backgroundColorValue ?? this.backgroundColorValue,
       imageFit: imageFit ?? this.imageFit,
       shuffleOrder: shuffleOrder ?? this.shuffleOrder,
@@ -225,6 +264,17 @@ class SlideshowSettings {
   static int _readInt(Map<String, Object?> map, String key, int fallback) =>
       map[key] as int? ?? fallback;
 
+  /// Restores an effect from its saved name.
+  /// The old name 'slide' (before the direction split) is read as [TransitionEffect.slideLeft],
+  /// which is closest to the old behavior.
+  static TransitionEffect _readTransitionEffect(Object? name) {
+    if (name == 'slide') {
+      return TransitionEffect.slideLeft;
+    }
+    return TransitionEffect.values.asNameMap()[name as String? ?? ''] ??
+        TransitionEffect.fade;
+  }
+
   @override
   bool operator ==(Object other) =>
       other is SlideshowSettings &&
@@ -233,6 +283,7 @@ class SlideshowSettings {
       other.randomMinSeconds == randomMinSeconds &&
       other.randomMaxSeconds == randomMaxSeconds &&
       other.transitionEffect == transitionEffect &&
+      other.transitionCurve == transitionCurve &&
       other.backgroundColorValue == backgroundColorValue &&
       other.imageFit == imageFit &&
       other.shuffleOrder == shuffleOrder &&
@@ -246,6 +297,7 @@ class SlideshowSettings {
         randomMinSeconds,
         randomMaxSeconds,
         transitionEffect,
+        transitionCurve,
         backgroundColorValue,
         imageFit,
         shuffleOrder,

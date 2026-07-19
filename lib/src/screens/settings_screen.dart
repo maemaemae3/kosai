@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../controllers/theme_controller.dart';
 import '../models/app_theme_mode.dart';
 import '../models/custom_color_palette.dart';
+import '../models/interval_input.dart';
 import '../models/slideshow_settings.dart';
 import '../services/settings_repository.dart';
 import '../widgets/color_editor.dart';
+import '../widgets/curve_preview.dart';
 
 /// Background color candidates selectable on the settings screen.
 const List<({String label, int value})> backgroundColorChoices = [
@@ -28,6 +31,17 @@ class SettingsScreen extends StatefulWidget {
   });
 
   static const Key randomSwitchKey = Key('settings_random_switch');
+  static const Key customIntervalChipKey = Key('settings_custom_interval_chip');
+  static const Key customIntervalFieldKey =
+      Key('settings_custom_interval_field');
+  static const Key customIntervalApplyKey =
+      Key('settings_custom_interval_apply');
+  static const Key randomRangeTileKey = Key('settings_random_range_tile');
+  static const Key randomMinFieldKey = Key('settings_random_min_field');
+  static const Key randomMaxFieldKey = Key('settings_random_max_field');
+  static const Key randomRangeApplyKey = Key('settings_random_range_apply');
+  static const Key intervalDisabledMessageKey =
+      Key('settings_interval_disabled_message');
   static const Key fullscreenSwitchKey = Key('settings_fullscreen_switch');
   static const Key transitionDropdownKey = Key('settings_transition_dropdown');
   static const Key shuffleSwitchKey = Key('settings_shuffle_switch');
@@ -37,6 +51,7 @@ class SettingsScreen extends StatefulWidget {
   static const Key cacheSizeSliderKey = Key('settings_cache_size_slider');
   static const Key transitionMillisSliderKey =
       Key('settings_transition_millis_slider');
+  static const Key easingDropdownKey = Key('settings_easing_dropdown');
 
   final SettingsRepository repository;
   final ThemeController themeController;
@@ -121,52 +136,116 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildIntervalSection(SlideshowSettings settings) {
+    // Disable the fixed interval controls while random interval is on
+    final enabled = !settings.useRandomInterval;
     return Column(
       crossAxisAlignment: .start,
       children: [
         const ListTile(title: Text('スライドショーの間隔')),
-        SwitchListTile(
-          key: SettingsScreen.randomSwitchKey,
-          title: const Text('ランダムな間隔にする'),
-          value: settings.useRandomInterval,
-          onChanged: (value) =>
-              _update(settings.copyWith(useRandomInterval: value)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final preset in intervalPresets)
+                ChoiceChip(
+                  key: Key('interval_preset_${preset.seconds}'),
+                  label: Text(preset.label),
+                  selected: settings.intervalSeconds == preset.seconds,
+                  onSelected: enabled
+                      ? (_) => _update(
+                            settings.copyWith(intervalSeconds: preset.seconds),
+                          )
+                      : null,
+                ),
+              _buildCustomIntervalChip(settings, enabled: enabled),
+            ],
+          ),
         ),
-        if (!settings.useRandomInterval)
-          ListTile(
-            title: Slider(
-              min: SlideshowSettings.minSeconds.toDouble(),
-              max: SlideshowSettings.maxSeconds.toDouble(),
-              divisions:
-                  SlideshowSettings.maxSeconds - SlideshowSettings.minSeconds,
-              value: settings.intervalSeconds.toDouble(),
-              onChanged: (value) =>
-                  _update(settings.copyWith(intervalSeconds: value.round())),
-            ),
-            trailing: Text('${settings.intervalSeconds}秒'),
-          )
-        else
-          ListTile(
-            title: RangeSlider(
-              min: SlideshowSettings.minSeconds.toDouble(),
-              max: SlideshowSettings.maxSeconds.toDouble(),
-              divisions:
-                  SlideshowSettings.maxSeconds - SlideshowSettings.minSeconds,
-              values: RangeValues(
-                settings.randomMinSeconds.toDouble(),
-                settings.randomMaxSeconds.toDouble(),
-              ),
-              onChanged: (values) => _update(settings.copyWith(
-                randomMinSeconds: values.start.round(),
-                randomMaxSeconds: values.end.round(),
-              )),
-            ),
-            trailing: Text(
-              '${settings.randomMinSeconds}〜${settings.randomMaxSeconds}秒',
+        if (!enabled)
+          const ListTile(
+            key: SettingsScreen.intervalDisabledMessageKey,
+            enabled: false,
+            leading: Icon(Icons.info_outline),
+            title: Text(
+              'ランダム間隔が有効なため、固定間隔は設定できません。'
+              '固定間隔を使うには、高度な設定でランダムな間隔をオフにしてください。',
             ),
           ),
       ],
     );
+  }
+
+  /// Custom interval chip. Selected when the seconds value is not a preset, showing that value.
+  Widget _buildCustomIntervalChip(
+    SlideshowSettings settings, {
+    required bool enabled,
+  }) {
+    final selected = !intervalPresets
+        .any((preset) => preset.seconds == settings.intervalSeconds);
+    return ChoiceChip(
+      key: SettingsScreen.customIntervalChipKey,
+      label: Text(
+        selected ? 'カスタム（${settings.intervalSeconds}秒）' : 'カスタム',
+      ),
+      selected: selected,
+      onSelected: enabled ? (_) => _editCustomInterval(settings) : null,
+    );
+  }
+
+  /// Dialog for entering custom seconds directly. Saves only when confirmed with a valid value.
+  Future<void> _editCustomInterval(SlideshowSettings settings) async {
+    final result = await showDialog<int>(
+      context: context,
+      builder: (_) =>
+          _CustomIntervalDialog(initialSeconds: settings.intervalSeconds),
+    );
+    if (result != null) {
+      await _update(settings.copyWith(intervalSeconds: result));
+    }
+  }
+
+  /// Random interval settings group in the advanced section (switch + range row).
+  List<Widget> _buildRandomIntervalGroup(SlideshowSettings settings) {
+    return [
+      const ListTile(title: Text('ランダムな間隔')),
+      SwitchListTile(
+        key: SettingsScreen.randomSwitchKey,
+        title: const Text('ランダムな間隔にする'),
+        subtitle: const Text('切り替えごとに範囲内の秒数をランダムに選びます'),
+        value: settings.useRandomInterval,
+        onChanged: (value) =>
+            _update(settings.copyWith(useRandomInterval: value)),
+      ),
+      ListTile(
+        key: SettingsScreen.randomRangeTileKey,
+        enabled: settings.useRandomInterval,
+        title: const Text('間隔の範囲'),
+        trailing: Text(
+          '${settings.randomMinSeconds}〜${settings.randomMaxSeconds}秒',
+        ),
+        onTap: () => _editRandomRange(settings),
+      ),
+    ];
+  }
+
+  /// Dialog for entering the random interval min/max directly.
+  /// Saves only when confirmed with a valid combination.
+  Future<void> _editRandomRange(SlideshowSettings settings) async {
+    final result = await showDialog<({int min, int max})>(
+      context: context,
+      builder: (_) => _RandomRangeDialog(
+        initialMin: settings.randomMinSeconds,
+        initialMax: settings.randomMaxSeconds,
+      ),
+    );
+    if (result != null) {
+      await _update(settings.copyWith(
+        randomMinSeconds: result.min,
+        randomMaxSeconds: result.max,
+      ));
+    }
   }
 
   Widget _buildShuffleSection(SlideshowSettings settings) {
@@ -357,9 +436,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       shape: const Border(),
       collapsedShape: const Border(),
       children: [
+        ..._buildRandomIntervalGroup(settings),
         _buildFitSection(settings),
         _buildThemeSection(),
         _buildBackgroundColorSection(settings),
+        _buildEasingSection(settings),
         const ListTile(title: Text('エフェクト時間')),
         ListTile(
           title: Slider(
@@ -397,6 +478,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// Easing of the transition effect. Shows the selected curve's shape
+  /// (a start-to-end graph) next to the dropdown.
+  Widget _buildEasingSection(SlideshowSettings settings) {
+    return ListTile(
+      title: const Text('イージング'),
+      subtitle: const Text('遷移エフェクトの速度変化です'),
+      trailing: Row(
+        mainAxisSize: .min,
+        spacing: 12,
+        children: [
+          CurvePreview(curve: settings.transitionCurve),
+          DropdownButton<TransitionCurve>(
+            key: SettingsScreen.easingDropdownKey,
+            value: settings.transitionCurve,
+            items: [
+              for (final curve in TransitionCurve.values)
+                DropdownMenuItem(value: curve, child: Text(curve.label)),
+            ],
+            onChanged: (curve) {
+              if (curve != null) {
+                _update(settings.copyWith(transitionCurve: curve));
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFitSection(SlideshowSettings settings) {
     return SwitchListTile(
       key: SettingsScreen.fullscreenSwitchKey,
@@ -406,6 +516,151 @@ class _SettingsScreenState extends State<SettingsScreen> {
       onChanged: (value) => _update(
         settings.copyWith(imageFit: value ? ImageFit.cover : ImageFit.contain),
       ),
+    );
+  }
+}
+
+/// Dialog for entering custom seconds directly.
+/// Can only be confirmed with a valid value (1-600 seconds).
+class _CustomIntervalDialog extends StatefulWidget {
+  const _CustomIntervalDialog({required this.initialSeconds});
+
+  final int initialSeconds;
+
+  @override
+  State<_CustomIntervalDialog> createState() => _CustomIntervalDialogState();
+}
+
+/// Dialog for entering the random interval min/max directly.
+/// Can only be confirmed when both are valid (1-600 seconds) and min <= max.
+class _RandomRangeDialog extends StatefulWidget {
+  const _RandomRangeDialog({
+    required this.initialMin,
+    required this.initialMax,
+  });
+
+  final int initialMin;
+  final int initialMax;
+
+  @override
+  State<_RandomRangeDialog> createState() => _RandomRangeDialogState();
+}
+
+class _RandomRangeDialogState extends State<_RandomRangeDialog> {
+  late final TextEditingController _minController =
+      TextEditingController(text: '${widget.initialMin}');
+  late final TextEditingController _maxController =
+      TextEditingController(text: '${widget.initialMax}');
+
+  @override
+  void dispose() {
+    _minController.dispose();
+    _maxController.dispose();
+    super.dispose();
+  }
+
+  Widget _secondsField({
+    required Key key,
+    required TextEditingController controller,
+    required String label,
+  }) {
+    return Expanded(
+      child: TextField(
+        key: key,
+        controller: controller,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+          labelText: label,
+          suffixText: '秒',
+          border: const OutlineInputBorder(),
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final range = parseRandomRange(_minController.text, _maxController.text);
+    return AlertDialog(
+      title: const Text('間隔の範囲'),
+      content: Row(
+        children: [
+          _secondsField(
+            key: SettingsScreen.randomMinFieldKey,
+            controller: _minController,
+            label: '最小',
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            child: Text('〜'),
+          ),
+          _secondsField(
+            key: SettingsScreen.randomMaxFieldKey,
+            controller: _maxController,
+            label: '最大',
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('キャンセル'),
+        ),
+        FilledButton(
+          key: SettingsScreen.randomRangeApplyKey,
+          onPressed:
+              range == null ? null : () => Navigator.of(context).pop(range),
+          child: const Text('決定'),
+        ),
+      ],
+    );
+  }
+}
+
+class _CustomIntervalDialogState extends State<_CustomIntervalDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: '${widget.initialSeconds}');
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seconds = parseIntervalSeconds(_controller.text);
+    return AlertDialog(
+      title: const Text('切り替え間隔'),
+      content: TextField(
+        key: SettingsScreen.customIntervalFieldKey,
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: const InputDecoration(
+          suffixText: '秒',
+          helperText: '${SlideshowSettings.minSeconds}〜'
+              '${SlideshowSettings.maxSeconds}秒',
+          border: OutlineInputBorder(),
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('キャンセル'),
+        ),
+        FilledButton(
+          key: SettingsScreen.customIntervalApplyKey,
+          onPressed: seconds == null
+              ? null
+              : () => Navigator.of(context).pop(seconds),
+          child: const Text('決定'),
+        ),
+      ],
     );
   }
 }

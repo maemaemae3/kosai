@@ -11,6 +11,7 @@ import '../services/image_cache_service.dart';
 import '../services/image_file_service.dart';
 import '../services/screen_awake_service.dart';
 import '../services/settings_repository.dart';
+import '../widgets/curve_preview.dart';
 import 'settings_screen.dart';
 
 /// Function that pre-caches an image. Replaced with a spy in tests.
@@ -325,10 +326,13 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
       // switching instantly with no effect
       key: ValueKey(_instantSwitchCount),
       duration: settings.transitionDuration,
+      switchInCurve: settings.transitionCurve.flutterCurve,
+      switchOutCurve: settings.transitionCurve.flutterCurve,
       transitionBuilder: (child, animation) => _buildTransition(
         effect,
         child,
         animation,
+        isIncoming: child.key == ValueKey(path),
       ),
       child: Image.file(
         File(path),
@@ -346,17 +350,19 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
   Widget _buildTransition(
     TransitionEffect effect,
     Widget child,
-    Animation<double> animation,
-  ) {
+    Animation<double> animation, {
+    required bool isIncoming,
+  }) {
     return switch (effect) {
       TransitionEffect.none => child,
       TransitionEffect.fade => FadeTransition(opacity: animation, child: child),
-      TransitionEffect.slide => SlideTransition(
-          position: animation.drive(
-            Tween(begin: const Offset(1, 0), end: Offset.zero),
-          ),
-          child: child,
-        ),
+      // So the old and new images flow together in one direction, the
+      // incoming and outgoing sides start off-screen on opposite sides (the outgoing animation plays in reverse,
+      // exiting from center toward its start point)
+      TransitionEffect.slideLeft =>
+        _buildSlide(child, animation, beginDx: isIncoming ? 1 : -1),
+      TransitionEffect.slideRight =>
+        _buildSlide(child, animation, beginDx: isIncoming ? -1 : 1),
       TransitionEffect.zoom => FadeTransition(
           opacity: animation,
           child: ScaleTransition(
@@ -365,6 +371,19 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
           ),
         ),
     };
+  }
+
+  Widget _buildSlide(
+    Widget child,
+    Animation<double> animation, {
+    required double beginDx,
+  }) {
+    return SlideTransition(
+      position: animation.drive(
+        Tween(begin: Offset(beginDx, 0), end: Offset.zero),
+      ),
+      child: child,
+    );
   }
 
   Widget _buildControls() {
