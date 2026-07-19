@@ -9,10 +9,12 @@ import '../widgets/color_editor.dart';
 
 /// Background color candidates selectable on the settings screen.
 const List<({String label, int value})> backgroundColorChoices = [
+  (
+    label: 'システムカラー',
+    value: SlideshowSettings.systemBackgroundColorValue,
+  ),
   (label: '黒', value: 0xFF000000),
   (label: '白', value: 0xFFFFFFFF),
-  (label: 'グレー', value: 0xFF616161),
-  (label: '紺', value: 0xFF1A237E),
 ];
 
 /// Screen for editing the slideshow behavior settings.
@@ -86,8 +88,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildShuffleSection(settings),
                 const Divider(),
                 _buildTransitionSection(settings),
-                const Divider(),
-                _buildBackgroundColorSection(settings),
                 const Divider(),
                 _buildAdvancedSection(settings),
               ],
@@ -199,6 +199,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildBackgroundColorSection(SlideshowSettings settings) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: .start,
       children: [
@@ -215,7 +216,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   for (final choice in backgroundColorChoices)
                     ChoiceChip(
                       avatar: CircleAvatar(
-                        backgroundColor: Color(choice.value),
+                        backgroundColor: choice.value ==
+                                SlideshowSettings.systemBackgroundColorValue
+                            ? colorScheme.surface
+                            : Color(choice.value),
                       ),
                       label: Text(choice.label),
                       selected: settings.backgroundColorValue == choice.value,
@@ -280,16 +284,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// Custom color chip. Looks like the presets and shows the color code as its label.
+  /// Custom color chip. Shows the color code label only while selected.
   Widget _buildCustomColorChip(SlideshowSettings settings, int value) {
+    final selected = settings.backgroundColorValue == value;
     return ChoiceChip(
       key: Key('custom_color_${formatColorCode(value)}'),
       avatar: CircleAvatar(backgroundColor: Color(value)),
+      // An empty label keeps the label row's height when unselected so all chips stay the same height
       label: Text(
-        formatColorCode(value),
+        selected ? formatColorCode(value) : '',
         style: const TextStyle(fontFamily: 'monospace'),
       ),
-      selected: settings.backgroundColorValue == value,
+      selected: selected,
       onSelected: (_) =>
           _update(settings.copyWith(backgroundColorValue: value)),
     );
@@ -297,7 +303,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// Creates a color with the color picker, adds it to the history, and sets it as the background color.
   Future<void> _createColor(SlideshowSettings settings) async {
-    var picked = Color(settings.backgroundColorValue);
+    var picked = settings.backgroundColorValue ==
+            SlideshowSettings.systemBackgroundColorValue
+        ? Theme.of(context).colorScheme.surface
+        : Color(settings.backgroundColorValue);
     final result = await showDialog<Color>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -350,6 +359,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         _buildFitSection(settings),
         _buildThemeSection(),
+        _buildBackgroundColorSection(settings),
         const ListTile(title: Text('エフェクト時間')),
         ListTile(
           title: Slider(

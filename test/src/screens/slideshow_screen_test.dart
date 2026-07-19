@@ -115,6 +115,22 @@ void main() {
 
       await tearDownScreen(tester);
     });
+
+    testWidgets('背景色がシステムカラーのときはテーマの背景色になる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          backgroundColorValue: SlideshowSettings.systemBackgroundColorValue,
+        ),
+      );
+
+      final backgroundFinder = find.byKey(SlideshowScreen.backgroundKey);
+      final background = tester.widget<ColoredBox>(backgroundFinder);
+      final context = tester.element(backgroundFinder);
+      expect(background.color, Theme.of(context).colorScheme.surface);
+
+      await tearDownScreen(tester);
+    });
   });
 
   group('SlideshowScreen 自動送り', () {

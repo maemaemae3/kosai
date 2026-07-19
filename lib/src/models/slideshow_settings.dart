@@ -39,7 +39,7 @@ class SlideshowSettings {
     this.randomMinSeconds = 3,
     this.randomMaxSeconds = 10,
     this.transitionEffect = TransitionEffect.fade,
-    this.backgroundColorValue = 0xFF000000,
+    this.backgroundColorValue = systemBackgroundColorValue,
     this.imageFit = ImageFit.contain,
     this.shuffleOrder = false,
     this.imageCacheMegabytes = 500,
@@ -86,7 +86,8 @@ class SlideshowSettings {
         transitionEffect: TransitionEffect.values
                 .asNameMap()[map['transitionEffect'] as String? ?? ''] ??
             TransitionEffect.fade,
-        backgroundColorValue: _readInt(map, 'backgroundColor', 0xFF000000),
+        backgroundColorValue:
+            _readInt(map, 'backgroundColor', systemBackgroundColorValue),
         imageFit:
             ImageFit.values.asNameMap()[map['imageFit'] as String? ?? ''] ??
                 ImageFit.contain,
@@ -118,6 +119,10 @@ class SlideshowSettings {
 
   /// Upper bound of the configurable transition duration (milliseconds).
   static const int maxTransitionMillis = 2000;
+
+  /// Sentinel meaning the theme's background color (system color) is used.
+  /// Transparent (alpha 0) cannot be chosen as a normal background color, so it works as a sentinel.
+  static const int systemBackgroundColorValue = 0x00000000;
 
   /// Display interval in fixed mode (seconds).
   final int intervalSeconds;

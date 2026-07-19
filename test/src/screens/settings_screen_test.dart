@@ -126,23 +126,44 @@ void main() {
     testWidgets('背景色の変更が保存される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await pumpScreen(tester, repository);
+      await openAdvanced(tester);
 
+      await tester.ensureVisible(find.text('白'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('白'));
       await tester.pumpAndSettle();
 
       final saved = await repository.load();
       expect(saved.backgroundColorValue, 0xFFFFFFFF);
     });
+
+    testWidgets('背景色にシステムカラーを選ぶと保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await openAdvanced(tester);
+
+      await tester.ensureVisible(find.text('システムカラー'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('システムカラー'));
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(
+        saved.backgroundColorValue,
+        SlideshowSettings.systemBackgroundColorValue,
+      );
+    });
   });
 
   group('SettingsScreen 高度な設定', () {
-    testWidgets('開くまではフルスクリーン・テーマは表示されない', (tester) async {
+    testWidgets('開くまではフルスクリーン・テーマ・背景色は表示されない', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
 
       await pumpScreen(tester, repository);
 
       expect(find.byKey(SettingsScreen.fullscreenSwitchKey), findsNothing);
       expect(find.byKey(SettingsScreen.themeModeSelectorKey), findsNothing);
+      expect(find.text('背景色'), findsNothing);
     });
 
     testWidgets('開くと各項目が表示される', (tester) async {
@@ -197,11 +218,19 @@ void main() {
   });
 
   group('SettingsScreen カスタム背景色', () {
+    // Open the advanced settings and scroll to the given widget
+    Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+      await openAdvanced(tester);
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('保存済みのカスタム色が表示される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await repository.addCustomColor(0xFF123456);
 
       await pumpScreen(tester, repository);
+      await openAdvanced(tester);
 
       expect(find.byKey(const Key('custom_color_#123456')), findsOneWidget);
     });
@@ -214,23 +243,26 @@ void main() {
       );
 
       await pumpScreen(tester, repository);
+      await openAdvanced(tester);
 
       expect(find.text('#123456'), findsOneWidget);
     });
 
-    testWidgets('未選択のカスタム色にも色コードが表示される', (tester) async {
+    testWidgets('未選択のカスタム色には色コードが表示されない', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await repository.addCustomColor(0xFF123456);
 
       await pumpScreen(tester, repository);
+      await openAdvanced(tester);
 
-      expect(find.text('#123456'), findsOneWidget);
+      expect(find.text('#123456'), findsNothing);
     });
 
     testWidgets('カスタム色をタップすると背景色として保存される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await repository.addCustomColor(0xFF123456);
       await pumpScreen(tester, repository);
+      await scrollTo(tester, find.byKey(const Key('custom_color_#123456')));
 
       await tester.tap(find.byKey(const Key('custom_color_#123456')));
       await tester.pumpAndSettle();
@@ -242,6 +274,7 @@ void main() {
     testWidgets('色を追加ボタンでカラーピッカーが開く', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await pumpScreen(tester, repository);
+      await scrollTo(tester, find.byKey(SettingsScreen.addColorButtonKey));
 
       await tester.tap(find.byKey(SettingsScreen.addColorButtonKey));
       await tester.pumpAndSettle();
@@ -252,6 +285,7 @@ void main() {
     testWidgets('RGBを直接入力して作成した色が保存される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await pumpScreen(tester, repository);
+      await scrollTo(tester, find.byKey(SettingsScreen.addColorButtonKey));
       await tester.tap(find.byKey(SettingsScreen.addColorButtonKey));
       await tester.pumpAndSettle();
 
@@ -268,6 +302,7 @@ void main() {
     testWidgets('ピッカーで決定した色が履歴に追加され背景色になる', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await pumpScreen(tester, repository);
+      await scrollTo(tester, find.byKey(SettingsScreen.addColorButtonKey));
 
       await tester.tap(find.byKey(SettingsScreen.addColorButtonKey));
       await tester.pumpAndSettle();

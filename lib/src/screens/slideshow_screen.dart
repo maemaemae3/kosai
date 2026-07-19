@@ -299,7 +299,10 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
           children: [
             ColoredBox(
               key: SlideshowScreen.backgroundKey,
-              color: Color(settings.backgroundColorValue),
+              color: settings.backgroundColorValue ==
+                      SlideshowSettings.systemBackgroundColorValue
+                  ? Theme.of(context).colorScheme.surface
+                  : Color(settings.backgroundColorValue),
               child: controller == null
                   ? const SizedBox.shrink()
                   : _buildImage(controller, settings),

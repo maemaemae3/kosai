@@ -42,10 +42,13 @@ void main() {
       expect(sut.transitionEffect, TransitionEffect.fade);
     });
 
-    test('背景色は黒', () {
+    test('背景色はシステムカラー', () {
       final sut = SlideshowSettings();
 
-      expect(sut.backgroundColorValue, 0xFF000000);
+      expect(
+        sut.backgroundColorValue,
+        SlideshowSettings.systemBackgroundColorValue,
+      );
     });
 
     test('画像フィットは長辺が収まるモード', () {
