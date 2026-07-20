@@ -87,6 +87,40 @@ void main() {
     });
   });
 
+  group('PresetsRepository.removeItemFromPreset', () {
+    test('指定したプリセットから指定した項目だけが消える', () async {
+      final sut = PresetsRepository(InMemoryKeyValueStore());
+      final a = PresetItem(type: PresetItemType.image, path: '/a.jpg');
+      final b = PresetItem(type: PresetItemType.image, path: '/b.jpg');
+      await sut.saveAll([
+        SlideshowPreset(id: '1', name: '旅行', items: [a, b]),
+      ]);
+
+      await sut.removeItemFromPreset('1', a);
+      final result = await sut.loadAll();
+
+      expect(result.single.items, [b]);
+    });
+
+    test('存在しないプリセットIDの場合は何も変わらない', () async {
+      final sut = PresetsRepository(InMemoryKeyValueStore());
+      final preset = SlideshowPreset(
+        id: '1',
+        name: '旅行',
+        items: [PresetItem(type: PresetItemType.image, path: '/a.jpg')],
+      );
+      await sut.saveAll([preset]);
+
+      await sut.removeItemFromPreset(
+        'unknown',
+        PresetItem(type: PresetItemType.image, path: '/a.jpg'),
+      );
+      final result = await sut.loadAll();
+
+      expect(result, [preset]);
+    });
+  });
+
   group('PresetsRepository 表示モード', () {
     test('未保存の状態ではグリッドを返す', () async {
       final sut = PresetsRepository(InMemoryKeyValueStore());

@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../controllers/preset_detail_controller.dart';
 import '../controllers/theme_controller.dart';
+import '../models/preset_view_mode.dart';
 import '../models/slideshow_preset.dart';
 import '../services/directory_picker.dart';
 import '../services/image_directory_service.dart';
@@ -23,12 +26,15 @@ class PresetDetailScreen extends StatefulWidget {
     required this.settingsRepository,
     required this.themeController,
     this.directoryPicker = const FilePickerDirectoryPicker(),
+    ImageDirectoryService? imageDirectoryService,
     this.imageFilePicker = const FilePickerImageFilePicker(),
     this.permissionService = const PermissionHandlerMediaPermissionService(),
     PresetImageResolver? resolver,
     this.transferService = const FilePickerPresetTransferService(),
     this.screenAwakeService = const WakelockScreenAwakeService(),
-  }) : resolver = resolver ?? PresetImageResolver(ImageDirectoryService());
+  })  : imageDirectoryService = imageDirectoryService ?? ImageDirectoryService(),
+        resolver = resolver ??
+            PresetImageResolver(imageDirectoryService ?? ImageDirectoryService());
 
   static const Key addItemFabKey = Key('preset_detail_add_fab');
   static const Key addDirectoryOptionKey =
@@ -43,6 +49,7 @@ class PresetDetailScreen extends StatefulWidget {
       Key('preset_detail_remove_selected_button');
   static const Key removeSelectedConfirmKey =
       Key('preset_detail_remove_selected_confirm');
+  static const Key viewModeButtonKey = Key('preset_detail_view_mode_button');
   static const Key startButtonKey = Key('preset_detail_start_button');
 
   /// Key for the tile of a single item, so tests can find/interact with it.
@@ -54,6 +61,7 @@ class PresetDetailScreen extends StatefulWidget {
   final SettingsRepository settingsRepository;
   final ThemeController themeController;
   final DirectoryPicker directoryPicker;
+  final ImageDirectoryService imageDirectoryService;
   final ImageFilePicker imageFilePicker;
   final MediaPermissionService permissionService;
   final PresetImageResolver resolver;
@@ -65,10 +73,13 @@ class PresetDetailScreen extends StatefulWidget {
 }
 
 class _PresetDetailScreenState extends State<PresetDetailScreen> {
+  PresetViewMode _viewMode = PresetViewMode.grid;
+
   late final PresetDetailController _controller = PresetDetailController(
     preset: widget.preset,
     repository: widget.presetsRepository,
     directoryPicker: widget.directoryPicker,
+    imageDirectoryService: widget.imageDirectoryService,
     imageFilePicker: widget.imageFilePicker,
     permissionService: widget.permissionService,
     resolver: widget.resolver,
@@ -175,9 +186,13 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
           settingsRepository: widget.settingsRepository,
           themeController: widget.themeController,
           screenAwakeService: widget.screenAwakeService,
+          presetId: widget.preset.id,
+          presetsRepository: widget.presetsRepository,
         ),
       ),
     );
+    // Pick up items removed from the preset while it was playing.
+    await _controller.reload();
   }
 
   @override
@@ -205,6 +220,20 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
                 title: Text(_controller.preset.name),
                 actions: [
                   IconButton(
+                    key: PresetDetailScreen.viewModeButtonKey,
+                    icon: Icon(
+                      _viewMode == PresetViewMode.grid
+                          ? Icons.view_list
+                          : Icons.grid_view,
+                    ),
+                    tooltip: '表示切替',
+                    onPressed: () => setState(() {
+                      _viewMode = _viewMode == PresetViewMode.grid
+                          ? PresetViewMode.list
+                          : PresetViewMode.grid;
+                    }),
+                  ),
+                  IconButton(
                     key: PresetDetailScreen.renameButtonKey,
                     icon: const Icon(Icons.edit),
                     tooltip: '名前を編集',
@@ -229,7 +258,9 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
             Expanded(
               child: _controller.preset.items.isEmpty
                   ? const Center(child: Text('項目がありません'))
-                  : _buildItemList(),
+                  : _viewMode == PresetViewMode.grid
+                      ? _buildItemGrid()
+                      : _buildItemList(),
             ),
           ],
         ),
@@ -279,6 +310,61 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
           onLongPress: () => _controller.startSelection(item),
         );
       },
+    );
+  }
+
+  Widget _buildItemGrid() {
+    final items = _controller.preset.items;
+    return GridView.builder(
+      padding: const EdgeInsets.all(4),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 150,
+        mainAxisSpacing: 4,
+        crossAxisSpacing: 4,
+      ),
+      itemCount: items.length,
+      itemBuilder: (context, index) => _buildItemTile(items[index]),
+    );
+  }
+
+  Widget _buildItemTile(PresetItem item) {
+    final selected = _controller.selectedItems.contains(item);
+    return GestureDetector(
+      key: PresetDetailScreen.itemTileKey(item),
+      onTap: _controller.selectionMode
+          ? () => _controller.toggleSelected(item)
+          : null,
+      onLongPress: () => _controller.startSelection(item),
+      child: Stack(
+        fit: .expand,
+        children: [
+          Opacity(
+            opacity: _controller.selectionMode && !selected ? 0.4 : 1,
+            child: item.type == PresetItemType.directory
+                ? const ColoredBox(
+                    color: Colors.black12,
+                    child: Icon(Icons.folder, size: 48),
+                  )
+                : Image.file(
+                    File(item.path),
+                    fit: .cover,
+                    cacheWidth: 256,
+                    errorBuilder: (_, _, _) => const ColoredBox(
+                      color: Colors.black12,
+                      child: Icon(Icons.broken_image, color: Colors.grey),
+                    ),
+                  ),
+          ),
+          if (selected)
+            const Align(
+              alignment: .topRight,
+              child: Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(Icons.check_circle, color: Colors.lightGreen),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -4,10 +4,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kosai/src/controllers/theme_controller.dart';
+import 'package:kosai/src/models/slideshow_preset.dart';
 import 'package:kosai/src/models/slideshow_settings.dart';
 import 'package:kosai/src/screens/slideshow_screen.dart';
 import 'package:kosai/src/services/image_cache_service.dart';
 import 'package:kosai/src/services/image_file_service.dart';
+import 'package:kosai/src/services/presets_repository.dart';
 import 'package:kosai/src/services/screen_awake_service.dart';
 import 'package:kosai/src/services/settings_repository.dart';
 
@@ -56,6 +58,8 @@ void main() {
     SpyImageFileService? imageFileService,
     List<String>? precachedPaths,
     SpyImageCacheService? imageCacheService,
+    String? presetId,
+    PresetsRepository? presetsRepository,
   }) async {
     final repository = SettingsRepository(InMemoryKeyValueStore());
     if (settings != null) {
@@ -74,6 +78,8 @@ void main() {
           imagePrecacher: (context, provider) async {
             precachedPaths?.add((provider as FileImage).file.path);
           },
+          presetId: presetId,
+          presetsRepository: presetsRepository,
         ),
       ),
     );
@@ -633,6 +639,109 @@ void main() {
 
       expect(fileService.deletedPaths, ['a.jpg']);
       expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('プリセット情報が無い場合はこのプリセットからのみ削除のチェックボックスは表示されない', (tester) async {
+      await pumpSlideshow(tester);
+      await showControls(tester);
+
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(SlideshowScreen.presetOnlyCheckboxKey), findsNothing);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('プリセット情報がある場合はチェックボックスが初期状態でオンで表示される', (tester) async {
+      final presetsRepository = PresetsRepository(InMemoryKeyValueStore());
+      await presetsRepository.saveAll([
+        SlideshowPreset(
+          id: 'p1',
+          name: '旅行',
+          items: [PresetItem(type: PresetItemType.image, path: 'a.jpg')],
+        ),
+      ]);
+      await pumpSlideshow(
+        tester,
+        presetId: 'p1',
+        presetsRepository: presetsRepository,
+      );
+      await showControls(tester);
+
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+
+      final checkbox = tester.widget<CheckboxListTile>(
+        find.byKey(SlideshowScreen.presetOnlyCheckboxKey),
+      );
+      expect(checkbox.value, isTrue);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('チェックしたまま削除すると画像ファイルは削除されずプリセットから項目が消える', (tester) async {
+      final fileService = SpyImageFileService();
+      final presetsRepository = PresetsRepository(InMemoryKeyValueStore());
+      await presetsRepository.saveAll([
+        SlideshowPreset(
+          id: 'p1',
+          name: '旅行',
+          items: [PresetItem(type: PresetItemType.image, path: 'a.jpg')],
+        ),
+      ]);
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+        imageFileService: fileService,
+        presetId: 'p1',
+        presetsRepository: presetsRepository,
+      );
+      await showControls(tester);
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('削除'));
+      await tester.pumpAndSettle();
+
+      expect(fileService.deletedPaths, isEmpty);
+      final saved = await presetsRepository.loadAll();
+      expect(saved.single.items, isEmpty);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('チェックを外して削除すると画像ファイルが削除されプリセットから項目も消える', (tester) async {
+      final fileService = SpyImageFileService();
+      final presetsRepository = PresetsRepository(InMemoryKeyValueStore());
+      await presetsRepository.saveAll([
+        SlideshowPreset(
+          id: 'p1',
+          name: '旅行',
+          items: [PresetItem(type: PresetItemType.image, path: 'a.jpg')],
+        ),
+      ]);
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+        imageFileService: fileService,
+        presetId: 'p1',
+        presetsRepository: presetsRepository,
+      );
+      await showControls(tester);
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(SlideshowScreen.presetOnlyCheckboxKey));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('削除'));
+      await tester.pumpAndSettle();
+
+      expect(fileService.deletedPaths, ['a.jpg']);
+      final saved = await presetsRepository.loadAll();
+      expect(saved.single.items, isEmpty);
 
       await tearDownScreen(tester);
     });

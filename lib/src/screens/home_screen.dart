@@ -26,12 +26,15 @@ class HomeScreen extends StatelessWidget {
     required this.presetsRepository,
     required this.themeController,
     this.directoryPicker = const FilePickerDirectoryPicker(),
+    ImageDirectoryService? imageDirectoryService,
     this.imageFilePicker = const FilePickerImageFilePicker(),
     this.permissionService = const PermissionHandlerMediaPermissionService(),
     PresetImageResolver? resolver,
     this.transferService = const FilePickerPresetTransferService(),
     this.screenAwakeService = const WakelockScreenAwakeService(),
-  }) : resolver = resolver ?? PresetImageResolver(ImageDirectoryService());
+  })  : imageDirectoryService = imageDirectoryService ?? ImageDirectoryService(),
+        resolver = resolver ??
+            PresetImageResolver(imageDirectoryService ?? ImageDirectoryService());
 
   static const Key newPresetFabKey = Key('home_new_preset_fab');
   static const Key createNameFieldKey = Key('home_create_name_field');
@@ -56,6 +59,7 @@ class HomeScreen extends StatelessWidget {
   final PresetsRepository presetsRepository;
   final ThemeController themeController;
   final DirectoryPicker directoryPicker;
+  final ImageDirectoryService imageDirectoryService;
   final ImageFilePicker imageFilePicker;
   final MediaPermissionService permissionService;
   final PresetImageResolver resolver;
@@ -82,6 +86,7 @@ class HomeScreen extends StatelessWidget {
           settingsRepository: settingsRepository,
           themeController: themeController,
           directoryPicker: directoryPicker,
+          imageDirectoryService: imageDirectoryService,
           imageFilePicker: imageFilePicker,
           permissionService: permissionService,
           resolver: resolver,
@@ -128,9 +133,13 @@ class HomeScreen extends StatelessWidget {
           settingsRepository: settingsRepository,
           themeController: themeController,
           screenAwakeService: screenAwakeService,
+          presetId: preset.id,
+          presetsRepository: presetsRepository,
         ),
       ),
     );
+    // Keep item counts fresh even when images were deleted during playback.
+    await controller.load();
   }
 
   Future<void> _confirmDeleteSelected(BuildContext context) async {

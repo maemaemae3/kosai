@@ -17,6 +17,7 @@ PresetDetailController createController({
   SlideshowPreset? preset,
   PresetsRepository? repository,
   String? pickedDirectory = '/photos',
+  Map<String, List<String>>? imagesByPath,
   List<String>? pickedImages,
   bool permissionGranted = true,
   StubPresetTransferService? transferService,
@@ -25,6 +26,12 @@ PresetDetailController createController({
     preset: preset ?? SlideshowPreset(id: '1', name: '旅行'),
     repository: repository ?? PresetsRepository(InMemoryKeyValueStore()),
     directoryPicker: StubDirectoryPicker(pickedDirectory),
+    imageDirectoryService: FakeImageDirectoryService(
+      imagesByPath ??
+          {
+            '/photos': ['/photos/a.jpg', '/photos/b.jpg'],
+          },
+    ),
     imageFilePicker: StubImageFilePicker(pickedImages ?? const ['/img/a.jpg']),
     permissionService: StubMediaPermissionService(granted: permissionGranted),
     resolver: PresetImageResolver(ImageDirectoryService()),
@@ -60,14 +67,15 @@ void main() {
   });
 
   group('PresetDetailController.addDirectory', () {
-    test('ディレクトリ項目を追加して保存する', () async {
+    test('ディレクトリ内の画像がすべて個別の項目として追加され保存される', () async {
       final repository = PresetsRepository(InMemoryKeyValueStore());
       final sut = createController(repository: repository);
 
       await sut.addDirectory();
 
       expect(sut.preset.items, [
-        PresetItem(type: PresetItemType.directory, path: '/photos'),
+        PresetItem(type: PresetItemType.image, path: '/photos/a.jpg'),
+        PresetItem(type: PresetItemType.image, path: '/photos/b.jpg'),
       ]);
       final saved = await repository.loadAll();
       expect(saved.single.items, sut.preset.items);
@@ -79,6 +87,23 @@ void main() {
       await sut.addDirectory();
 
       expect(sut.preset.items, isEmpty);
+    });
+
+    test('画像が1枚もないディレクトリでは何も追加されない', () async {
+      final sut = createController(imagesByPath: const {'/photos': []});
+
+      await sut.addDirectory();
+
+      expect(sut.preset.items, isEmpty);
+    });
+
+    test('既に含まれる画像は重複して追加されない', () async {
+      final sut = createController();
+      await sut.addDirectory();
+
+      await sut.addDirectory();
+
+      expect(sut.preset.items, hasLength(2));
     });
   });
 
@@ -130,6 +155,37 @@ void main() {
       await sut.removeSelected();
 
       expect(sut.selectionMode, isFalse);
+    });
+  });
+
+  group('PresetDetailController.reload', () {
+    test('リポジトリの最新状態を反映する', () async {
+      final repository = PresetsRepository(InMemoryKeyValueStore());
+      final preset = SlideshowPreset(
+        id: '1',
+        name: '旅行',
+        items: [PresetItem(type: PresetItemType.image, path: '/img/a.jpg')],
+      );
+      await repository.saveAll([preset]);
+      final sut = createController(preset: preset, repository: repository);
+      // Simulate an external change (e.g. deleted during slideshow playback).
+      await repository.upsert(preset.copyWith(items: []));
+
+      await sut.reload();
+
+      expect(sut.preset.items, isEmpty);
+    });
+
+    test('リポジトリに存在しない場合は何もしない', () async {
+      final repository = PresetsRepository(InMemoryKeyValueStore());
+      final sut = createController(
+        preset: SlideshowPreset(id: '1', name: '旅行'),
+        repository: repository,
+      );
+
+      await sut.reload();
+
+      expect(sut.preset.name, '旅行');
     });
   });
 

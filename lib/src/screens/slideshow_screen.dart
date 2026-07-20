@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 
 import '../controllers/slideshow_controller.dart';
 import '../controllers/theme_controller.dart';
+import '../models/slideshow_preset.dart';
 import '../models/slideshow_settings.dart';
 import '../services/image_cache_service.dart';
 import '../services/image_file_service.dart';
+import '../services/presets_repository.dart';
 import '../services/screen_awake_service.dart';
 import '../services/settings_repository.dart';
 import '../widgets/curve_preview.dart';
@@ -36,6 +38,8 @@ class SlideshowScreen extends StatefulWidget {
     this.imageFileService = const IoImageFileService(),
     this.imageCacheService = const PaintingImageCacheService(),
     this.imagePrecacher = _defaultPrecache,
+    this.presetId,
+    this.presetsRepository,
   });
 
   /// Puts the neighboring images into the [ImageCache] to avoid a blackout when switching.
@@ -49,6 +53,7 @@ class SlideshowScreen extends StatefulWidget {
   static const Key backgroundKey = Key('slideshow_background');
   static const Key gestureKey = Key('slideshow_gesture');
   static const Key deletePreviewKey = Key('slideshow_delete_preview');
+  static const Key presetOnlyCheckboxKey = Key('slideshow_preset_only_checkbox');
 
   final List<String> imagePaths;
   final SettingsRepository settingsRepository;
@@ -57,6 +62,12 @@ class SlideshowScreen extends StatefulWidget {
   final ImageFileService imageFileService;
   final ImageCacheService imageCacheService;
   final ImagePrecacher imagePrecacher;
+
+  /// The preset this slideshow was started from, if any. When set together
+  /// with [presetsRepository], the delete dialog offers a "remove from this
+  /// preset only" option that keeps the file on disk.
+  final String? presetId;
+  final PresetsRepository? presetsRepository;
 
   @override
   State<SlideshowScreen> createState() => _SlideshowScreenState();
@@ -161,6 +172,9 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
     _scheduleNext();
   }
 
+  bool get _hasPresetContext =>
+      widget.presetId != null && widget.presetsRepository != null;
+
   Future<void> _confirmDelete() async {
     final controller = _controller;
     if (controller == null) {
@@ -170,28 +184,40 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
     final index = controller.currentIndex;
     final path = _paths[index];
     final fileName = path.split(RegExp(r'[/\\]')).last;
-    final confirmed = await showDialog<bool>(
+    final deleteFile = await showDialog<bool>(
       context: context,
-      builder: (context) => _buildDeleteDialog(context, path, fileName),
+      builder: (context) => _DeleteImageDialog(
+        path: path,
+        fileName: fileName,
+        showPresetOnlyOption: _hasPresetContext,
+      ),
     );
     if (!mounted) {
       return;
     }
-    if (confirmed != true) {
+    if (deleteFile == null) {
       _scheduleNext();
       return;
     }
-    try {
-      await widget.imageFileService.delete(path);
-    } on FileSystemException {
-      if (!mounted) {
+    if (deleteFile) {
+      try {
+        await widget.imageFileService.delete(path);
+      } on FileSystemException {
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$fileName を削除できませんでした')),
+        );
+        _scheduleNext();
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$fileName を削除できませんでした')),
+    }
+    if (_hasPresetContext) {
+      await widget.presetsRepository!.removeItemFromPreset(
+        widget.presetId!,
+        PresetItem(type: PresetItemType.image, path: path),
       );
-      _scheduleNext();
-      return;
     }
     if (!mounted) {
       return;
@@ -206,48 +232,6 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
       _paths.removeAt(index);
     });
     _scheduleNext();
-  }
-
-  Widget _buildDeleteDialog(BuildContext context, String path, String fileName) {
-    return AlertDialog(
-      title: const Text('画像を削除'),
-      content: Column(
-        mainAxisSize: .min,
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 240),
-            child: Image.file(
-              File(path),
-              key: SlideshowScreen.deletePreviewKey,
-              fit: .contain,
-              errorBuilder: (_, _, _) => const Icon(
-                Icons.broken_image,
-                size: 64,
-                color: Colors.grey,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            fileName,
-            textAlign: .center,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 4),
-          const Text('この画像をデバイスから削除します。'),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('キャンセル'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('削除'),
-        ),
-      ],
-    );
   }
 
   Future<void> _openSettings() async {
@@ -447,6 +431,87 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Confirmation dialog for deleting the current image.
+///
+/// When [showPresetOnlyOption] is true, a checkbox lets the user choose
+/// between removing the image from the source preset only (keeping the file
+/// on disk) and also deleting the file itself. Returns true to delete the
+/// file, false to only remove the preset reference, or null when cancelled.
+class _DeleteImageDialog extends StatefulWidget {
+  const _DeleteImageDialog({
+    required this.path,
+    required this.fileName,
+    required this.showPresetOnlyOption,
+  });
+
+  final String path;
+  final String fileName;
+  final bool showPresetOnlyOption;
+
+  @override
+  State<_DeleteImageDialog> createState() => _DeleteImageDialogState();
+}
+
+class _DeleteImageDialogState extends State<_DeleteImageDialog> {
+  bool _presetOnly = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('画像を削除'),
+      content: Column(
+        mainAxisSize: .min,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 240),
+            child: Image.file(
+              File(widget.path),
+              key: SlideshowScreen.deletePreviewKey,
+              fit: .contain,
+              errorBuilder: (_, _, _) => const Icon(
+                Icons.broken_image,
+                size: 64,
+                color: Colors.grey,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            widget.fileName,
+            textAlign: .center,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 4),
+          if (widget.showPresetOnlyOption) ...[
+            const Text('チェックを外すと、画像ファイル自体も端末から削除します。'),
+            CheckboxListTile(
+              key: SlideshowScreen.presetOnlyCheckboxKey,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: .leading,
+              value: _presetOnly,
+              onChanged: (value) => setState(() => _presetOnly = value ?? true),
+              title: const Text('このプリセットからのみ削除'),
+            ),
+          ] else
+            const Text('この画像をデバイスから削除します。'),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('キャンセル'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(
+            widget.showPresetOnlyOption ? !_presetOnly : true,
+          ),
+          child: const Text('削除'),
+        ),
+      ],
     );
   }
 }

@@ -171,6 +171,36 @@ void main() {
       expect(find.byType(SnackBar), findsOneWidget);
       expect(find.byType(SlideshowScreen), findsNothing);
     });
+
+    testWidgets('スライドショー中に画像を削除するとカードの件数に反映される', (tester) async {
+      final presetsRepository = PresetsRepository(InMemoryKeyValueStore());
+      await pumpHome(
+        tester,
+        presets: [
+          SlideshowPreset(
+            id: '1',
+            name: '旅行',
+            items: [PresetItem(type: PresetItemType.image, path: '/img/a.jpg')],
+          ),
+        ],
+        presetsRepository: presetsRepository,
+      );
+
+      await tester.tap(find.byKey(HomeScreen.presetPlayButtonKey('1')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SlideshowScreen), findsOneWidget);
+
+      await tester.tap(find.byKey(SlideshowScreen.gestureKey));
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('削除'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SlideshowScreen), findsNothing);
+      expect(find.text('0件'), findsOneWidget);
+    });
   });
 
   group('HomeScreen 表示切替', () {

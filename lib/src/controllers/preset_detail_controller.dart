@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/slideshow_preset.dart';
 import '../services/directory_picker.dart';
+import '../services/image_directory_service.dart';
 import '../services/image_file_picker.dart';
 import '../services/media_permission_service.dart';
 import '../services/preset_image_resolver.dart';
@@ -14,6 +15,7 @@ class PresetDetailController extends ChangeNotifier {
     required this._preset,
     required this._repository,
     required this._directoryPicker,
+    required this._imageDirectoryService,
     required this._imageFilePicker,
     required this._permissionService,
     required this._resolver,
@@ -22,6 +24,7 @@ class PresetDetailController extends ChangeNotifier {
 
   final PresetsRepository _repository;
   final DirectoryPicker _directoryPicker;
+  final ImageDirectoryService _imageDirectoryService;
   final ImageFilePicker _imageFilePicker;
   final MediaPermissionService _permissionService;
   final PresetImageResolver _resolver;
@@ -43,9 +46,9 @@ class PresetDetailController extends ChangeNotifier {
   /// Currently selected items.
   Set<PresetItem> get selectedItems => Set.unmodifiable(_selectedItems);
 
-  /// Checks permissions, opens the directory picker dialog, and adds the
-  /// selected directory as a new item. The current state is kept when the
-  /// dialog is cancelled.
+  /// Checks permissions, opens the directory picker dialog, and adds every
+  /// image directly inside the selected directory as an individual item.
+  /// The current state is kept when the dialog is cancelled.
   Future<void> addDirectory() async {
     if (!await _permissionService.ensurePhotoAccess()) {
       _permissionDenied = true;
@@ -58,7 +61,15 @@ class PresetDetailController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    await _addItems([PresetItem(type: PresetItemType.directory, path: path)]);
+    final imagePaths = await _imageDirectoryService.listImages(path);
+    if (imagePaths.isEmpty) {
+      notifyListeners();
+      return;
+    }
+    await _addItems([
+      for (final imagePath in imagePaths)
+        PresetItem(type: PresetItemType.image, path: imagePath),
+    ]);
   }
 
   /// Checks permissions, opens the multi-image picker dialog, and adds the
@@ -85,6 +96,19 @@ class PresetDetailController extends ChangeNotifier {
     _preset = _preset.removeItems(_selectedItems);
     _selectedItems.clear();
     await _repository.upsert(_preset);
+    notifyListeners();
+  }
+
+  /// Reloads the preset from the repository, picking up changes made
+  /// elsewhere (e.g. removing an image from the preset while playing its
+  /// slideshow). Does nothing when the preset no longer exists.
+  Future<void> reload() async {
+    final presets = await _repository.loadAll();
+    final index = presets.indexWhere((p) => p.id == _preset.id);
+    if (index == -1) {
+      return;
+    }
+    _preset = presets[index];
     notifyListeners();
   }
 

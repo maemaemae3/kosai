@@ -31,21 +31,23 @@ Future<void> pumpDetail(
   bool permissionGranted = true,
   Map<String, List<String>>? imagesByPath,
   StubPresetTransferService? transferService,
+  PresetsRepository? presetsRepository,
 }) async {
   final settingsRepository = SettingsRepository(InMemoryKeyValueStore());
+  final directoryService = FakeImageDirectoryService(imagesByPath ?? const {});
   await tester.pumpWidget(
     MaterialApp(
       home: PresetDetailScreen(
         preset: preset ?? SlideshowPreset(id: '1', name: '旅行'),
-        presetsRepository: PresetsRepository(InMemoryKeyValueStore()),
+        presetsRepository:
+            presetsRepository ?? PresetsRepository(InMemoryKeyValueStore()),
         settingsRepository: settingsRepository,
         themeController: ThemeController(settingsRepository),
         directoryPicker: StubDirectoryPicker(pickedDirectory),
+        imageDirectoryService: directoryService,
         imageFilePicker: StubImageFilePicker(pickedImages ?? const ['/img/a.jpg']),
         permissionService: StubMediaPermissionService(granted: permissionGranted),
-        resolver: PresetImageResolver(
-          FakeImageDirectoryService(imagesByPath ?? const {}),
-        ),
+        resolver: PresetImageResolver(directoryService),
         transferService: transferService ?? StubPresetTransferService(),
         screenAwakeService: FakeScreenAwakeService(),
       ),
@@ -77,15 +79,35 @@ void main() {
       expect(find.byKey(PresetDetailScreen.addImagesOptionKey), findsOneWidget);
     });
 
-    testWidgets('ディレクトリを追加すると一覧に表示される', (tester) async {
-      await pumpDetail(tester);
+    testWidgets('ディレクトリを追加すると中の画像が一覧に表示される', (tester) async {
+      await pumpDetail(
+        tester,
+        imagesByPath: const {
+          '/photos': ['/photos/a.jpg', '/photos/b.jpg'],
+        },
+      );
 
       await tester.tap(find.byKey(PresetDetailScreen.addItemFabKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(PresetDetailScreen.addDirectoryOptionKey));
       await tester.pumpAndSettle();
 
-      expect(find.text('/photos'), findsOneWidget);
+      expect(
+        find.byKey(
+          PresetDetailScreen.itemTileKey(
+            PresetItem(type: PresetItemType.image, path: '/photos/a.jpg'),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          PresetDetailScreen.itemTileKey(
+            PresetItem(type: PresetItemType.image, path: '/photos/b.jpg'),
+          ),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('画像を追加すると一覧に表示される', (tester) async {
@@ -96,8 +118,22 @@ void main() {
       await tester.tap(find.byKey(PresetDetailScreen.addImagesOptionKey));
       await tester.pumpAndSettle();
 
-      expect(find.text('/img/a.jpg'), findsOneWidget);
-      expect(find.text('/img/b.jpg'), findsOneWidget);
+      expect(
+        find.byKey(
+          PresetDetailScreen.itemTileKey(
+            PresetItem(type: PresetItemType.image, path: '/img/a.jpg'),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          PresetDetailScreen.itemTileKey(
+            PresetItem(type: PresetItemType.image, path: '/img/b.jpg'),
+          ),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('権限が拒否されている場合は警告文が表示される', (tester) async {
@@ -120,14 +156,45 @@ void main() {
       await tester.tap(find.byKey(PresetDetailScreen.addImagesOptionKey));
       await tester.pumpAndSettle();
 
-      await tester.longPress(find.text('/img/a.jpg'));
+      final itemKey = PresetDetailScreen.itemTileKey(
+        PresetItem(type: PresetItemType.image, path: '/img/a.jpg'),
+      );
+      await tester.longPress(find.byKey(itemKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(PresetDetailScreen.removeSelectedButtonKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(PresetDetailScreen.removeSelectedConfirmKey));
       await tester.pumpAndSettle();
 
-      expect(find.text('/img/a.jpg'), findsNothing);
+      expect(find.byKey(itemKey), findsNothing);
+    });
+  });
+
+  group('PresetDetailScreen 表示切替', () {
+    testWidgets('デフォルトはタイル(グリッド)表示になっている', (tester) async {
+      await pumpDetail(tester, pickedImages: const ['/img/a.jpg']);
+      await tester.tap(find.byKey(PresetDetailScreen.addItemFabKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(PresetDetailScreen.addImagesOptionKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(GridView), findsOneWidget);
+      expect(find.byType(ListView), findsNothing);
+    });
+
+    testWidgets('表示切替ボタンでリスト表示になる', (tester) async {
+      await pumpDetail(tester, pickedImages: const ['/img/a.jpg']);
+      await tester.tap(find.byKey(PresetDetailScreen.addItemFabKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(PresetDetailScreen.addImagesOptionKey));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(PresetDetailScreen.viewModeButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ListView), findsOneWidget);
+      expect(find.byType(GridView), findsNothing);
+      expect(find.text('/img/a.jpg'), findsOneWidget);
     });
   });
 
@@ -201,6 +268,37 @@ void main() {
 
       expect(find.byType(SnackBar), findsOneWidget);
       expect(find.byType(SlideshowScreen), findsNothing);
+    });
+
+    testWidgets('スライドショー中に画像を削除すると詳細画面に戻ったときに一覧へ反映される', (tester) async {
+      final presetsRepository = PresetsRepository(InMemoryKeyValueStore());
+      final preset = SlideshowPreset(
+        id: '1',
+        name: '旅行',
+        items: [PresetItem(type: PresetItemType.image, path: '/img/a.jpg')],
+      );
+      await presetsRepository.saveAll([preset]);
+      await pumpDetail(
+        tester,
+        preset: preset,
+        presetsRepository: presetsRepository,
+      );
+
+      await tester.tap(find.byKey(PresetDetailScreen.startButtonKey));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SlideshowScreen), findsOneWidget);
+
+      await tester.tap(find.byKey(SlideshowScreen.gestureKey));
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('削除'));
+      await tester.pumpAndSettle();
+
+      // The last image was deleted, so the slideshow screen closes itself.
+      expect(find.byType(SlideshowScreen), findsNothing);
+      expect(find.text('項目がありません'), findsOneWidget);
     });
   });
 }

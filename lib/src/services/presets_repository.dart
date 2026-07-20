@@ -72,6 +72,18 @@ class PresetsRepository {
     await saveAll(presets);
   }
 
+  /// Removes [item] from the preset with [presetId]. Does nothing when no
+  /// such preset exists.
+  Future<void> removeItemFromPreset(String presetId, PresetItem item) async {
+    final presets = await loadAll();
+    final index = presets.indexWhere((preset) => preset.id == presetId);
+    if (index == -1) {
+      return;
+    }
+    presets[index] = presets[index].removeItems({item});
+    await saveAll(presets);
+  }
+
   /// Loads the preset view mode. Grid when data is missing or unrecognized.
   Future<PresetViewMode> loadViewMode() async {
     final name = await _store.getString(_viewModeKey);
