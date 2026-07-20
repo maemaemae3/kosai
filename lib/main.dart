@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'src/controllers/home_controller.dart';
+import 'src/controllers/preset_list_controller.dart';
 import 'src/controllers/theme_controller.dart';
 import 'src/models/app_theme_mode.dart';
 import 'src/screens/home_screen.dart';
-import 'src/services/directory_picker.dart';
-import 'src/services/image_directory_service.dart';
-import 'src/services/media_permission_service.dart';
+import 'src/services/preset_transfer_service.dart';
+import 'src/services/presets_repository.dart';
 import 'src/services/settings_repository.dart';
 
 void main() {
@@ -15,21 +14,26 @@ void main() {
 
 /// An app that plays a slideshow of the images in a directory.
 class KosaiApp extends StatefulWidget {
-  KosaiApp({super.key, SettingsRepository? settingsRepository})
-      : settingsRepository =
-            settingsRepository ?? SettingsRepository(SharedPreferencesStore());
+  KosaiApp({
+    super.key,
+    SettingsRepository? settingsRepository,
+    PresetsRepository? presetsRepository,
+  })  : settingsRepository =
+            settingsRepository ?? SettingsRepository(SharedPreferencesStore()),
+        presetsRepository =
+            presetsRepository ?? PresetsRepository(SharedPreferencesStore());
 
   final SettingsRepository settingsRepository;
+  final PresetsRepository presetsRepository;
 
   @override
   State<KosaiApp> createState() => _KosaiAppState();
 }
 
 class _KosaiAppState extends State<KosaiApp> {
-  final HomeController _homeController = HomeController(
-    directoryPicker: const FilePickerDirectoryPicker(),
-    permissionService: const PermissionHandlerMediaPermissionService(),
-    imageDirectoryService: ImageDirectoryService(),
+  late final PresetListController _presetListController = PresetListController(
+    repository: widget.presetsRepository,
+    transferService: const FilePickerPresetTransferService(),
   );
 
   late final ThemeController _themeController =
@@ -39,12 +43,13 @@ class _KosaiAppState extends State<KosaiApp> {
   void initState() {
     super.initState();
     _themeController.load();
+    _presetListController.load();
   }
 
   @override
   void dispose() {
     _themeController.dispose();
-    _homeController.dispose();
+    _presetListController.dispose();
     super.dispose();
   }
 
@@ -71,8 +76,9 @@ class _KosaiAppState extends State<KosaiApp> {
         ),
         themeMode: _toThemeMode(_themeController.mode),
         home: HomeScreen(
-          controller: _homeController,
+          controller: _presetListController,
           settingsRepository: widget.settingsRepository,
+          presetsRepository: widget.presetsRepository,
           themeController: _themeController,
         ),
       ),

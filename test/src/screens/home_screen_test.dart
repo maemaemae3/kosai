@@ -1,47 +1,22 @@
-// Tests for the home screen (directory and image selection)
+// Tests for the home screen (preset list management)
 //
 // Under test: HomeScreen
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kosai/src/controllers/home_controller.dart';
+import 'package:kosai/src/controllers/preset_list_controller.dart';
 import 'package:kosai/src/controllers/theme_controller.dart';
+import 'package:kosai/src/models/slideshow_preset.dart';
 import 'package:kosai/src/screens/home_screen.dart';
+import 'package:kosai/src/screens/preset_detail_screen.dart';
 import 'package:kosai/src/screens/settings_screen.dart';
 import 'package:kosai/src/screens/slideshow_screen.dart';
-import 'package:kosai/src/services/directory_picker.dart';
-import 'package:kosai/src/services/image_directory_service.dart';
-import 'package:kosai/src/services/media_permission_service.dart';
+import 'package:kosai/src/services/preset_image_resolver.dart';
+import 'package:kosai/src/services/presets_repository.dart';
 import 'package:kosai/src/services/screen_awake_service.dart';
 import 'package:kosai/src/services/settings_repository.dart';
 
 import '../../helpers/in_memory_key_value_store.dart';
-
-class StubDirectoryPicker implements DirectoryPicker {
-  StubDirectoryPicker(this.result);
-
-  final String? result;
-
-  @override
-  Future<String?> pickDirectory() async => result;
-}
-
-class StubMediaPermissionService implements MediaPermissionService {
-  StubMediaPermissionService({this.granted = true});
-
-  final bool granted;
-
-  @override
-  Future<bool> ensurePhotoAccess() async => granted;
-}
-
-class FakeImageDirectoryService implements ImageDirectoryService {
-  FakeImageDirectoryService(this.images);
-
-  final List<String> images;
-
-  @override
-  Future<List<String>> listImages(String directoryPath) async => images;
-}
+import '../../helpers/preset_stubs.dart';
 
 class FakeScreenAwakeService implements ScreenAwakeService {
   @override
@@ -53,22 +28,29 @@ class FakeScreenAwakeService implements ScreenAwakeService {
 
 Future<void> pumpHome(
   WidgetTester tester, {
-  String? pickedPath = '/photos',
-  bool permissionGranted = true,
-  List<String> images = const ['/photos/a.jpg', '/photos/b.jpg'],
+  List<SlideshowPreset> presets = const [],
+  String? importResult,
+  Map<String, List<String>>? imagesByPath,
+  PresetsRepository? presetsRepository,
 }) async {
-  final controller = HomeController(
-    directoryPicker: StubDirectoryPicker(pickedPath),
-    permissionService: StubMediaPermissionService(granted: permissionGranted),
-    imageDirectoryService: FakeImageDirectoryService(images),
+  final repository = presetsRepository ?? PresetsRepository(InMemoryKeyValueStore());
+  await repository.saveAll(presets);
+  final controller = PresetListController(
+    repository: repository,
+    transferService: StubPresetTransferService(importResult: importResult),
   );
-  final repository = SettingsRepository(InMemoryKeyValueStore());
+  await controller.load();
+  final settingsRepository = SettingsRepository(InMemoryKeyValueStore());
   await tester.pumpWidget(
     MaterialApp(
       home: HomeScreen(
         controller: controller,
-        settingsRepository: repository,
-        themeController: ThemeController(repository),
+        settingsRepository: settingsRepository,
+        presetsRepository: repository,
+        themeController: ThemeController(settingsRepository),
+        resolver: PresetImageResolver(
+          FakeImageDirectoryService(imagesByPath ?? const {}),
+        ),
         screenAwakeService: FakeScreenAwakeService(),
       ),
     ),
@@ -77,83 +59,96 @@ Future<void> pumpHome(
 
 void main() {
   group('HomeScreen 初期表示', () {
-    testWidgets('ディレクトリ選択ボタンが表示される', (tester) async {
+    testWidgets('プリセットが無い場合は空状態が表示される', (tester) async {
       await pumpHome(tester);
 
-      expect(find.byKey(HomeScreen.pickDirectoryButtonKey), findsOneWidget);
+      expect(find.text('プリセットがありません'), findsOneWidget);
     });
 
-    testWidgets('スライドショー開始ボタンは無効になっている', (tester) async {
-      await pumpHome(tester);
-
-      final button = tester.widget<FilledButton>(
-        find.byKey(HomeScreen.startButtonKey),
+    testWidgets('プリセットがあるとカードが表示される', (tester) async {
+      await pumpHome(
+        tester,
+        presets: [SlideshowPreset(id: '1', name: '旅行')],
       );
-      expect(button.onPressed, isNull);
+
+      expect(find.text('旅行'), findsOneWidget);
     });
   });
 
-  group('HomeScreen ディレクトリ選択', () {
-    testWidgets('選択したディレクトリのパスが表示される', (tester) async {
+  group('HomeScreen プリセットの作成', () {
+    testWidgets('空の名前ではOKボタンが無効', (tester) async {
       await pumpHome(tester);
 
-      await tester.tap(find.byKey(HomeScreen.pickDirectoryButtonKey));
-      await tester.pumpAndSettle();
-
-      expect(find.text('/photos'), findsOneWidget);
-    });
-
-    testWidgets('画像が無いディレクトリではメッセージが表示される', (tester) async {
-      await pumpHome(tester, images: const []);
-
-      await tester.tap(find.byKey(HomeScreen.pickDirectoryButtonKey));
-      await tester.pumpAndSettle();
-
-      expect(find.text('画像が見つかりません'), findsOneWidget);
-    });
-
-    testWidgets('権限が拒否されるとメッセージが表示される', (tester) async {
-      await pumpHome(tester, permissionGranted: false);
-
-      await tester.tap(find.byKey(HomeScreen.pickDirectoryButtonKey));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('権限'), findsOneWidget);
-    });
-  });
-
-  group('HomeScreen 画像選択とスライドショー開始', () {
-    testWidgets('画像を読み込むと開始ボタンが有効になる', (tester) async {
-      await pumpHome(tester);
-      await tester.tap(find.byKey(HomeScreen.pickDirectoryButtonKey));
+      await tester.tap(find.byKey(HomeScreen.newPresetFabKey));
       await tester.pumpAndSettle();
 
       final button = tester.widget<FilledButton>(
-        find.byKey(HomeScreen.startButtonKey),
-      );
-      expect(button.onPressed, isNotNull);
-    });
-
-    testWidgets('全解除すると開始ボタンが無効になる', (tester) async {
-      await pumpHome(tester);
-      await tester.tap(find.byKey(HomeScreen.pickDirectoryButtonKey));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('全解除'));
-      await tester.pumpAndSettle();
-
-      final button = tester.widget<FilledButton>(
-        find.byKey(HomeScreen.startButtonKey),
+        find.byKey(HomeScreen.createNameApplyKey),
       );
       expect(button.onPressed, isNull);
     });
 
-    testWidgets('開始ボタンでスライドショー画面に遷移する', (tester) async {
+    testWidgets('名前を入力して作成すると詳細画面へ遷移する', (tester) async {
       await pumpHome(tester);
-      await tester.tap(find.byKey(HomeScreen.pickDirectoryButtonKey));
+
+      await tester.tap(find.byKey(HomeScreen.newPresetFabKey));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(HomeScreen.createNameFieldKey),
+        '旅行',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(HomeScreen.createNameApplyKey));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(HomeScreen.startButtonKey));
+      expect(find.byType(PresetDetailScreen), findsOneWidget);
+    });
+  });
+
+  group('HomeScreen プリセットの選択', () {
+    testWidgets('カードをタップすると詳細画面へ遷移する', (tester) async {
+      await pumpHome(
+        tester,
+        presets: [SlideshowPreset(id: '1', name: '旅行')],
+      );
+
+      await tester.tap(find.text('旅行'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PresetDetailScreen), findsOneWidget);
+    });
+
+    testWidgets('長押しで選択モードになり削除できる', (tester) async {
+      await pumpHome(
+        tester,
+        presets: [SlideshowPreset(id: '1', name: '旅行')],
+      );
+
+      await tester.longPress(find.text('旅行'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(HomeScreen.deleteSelectedButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(HomeScreen.deleteSelectedConfirmKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('旅行'), findsNothing);
+    });
+  });
+
+  group('HomeScreen スライドショー再生', () {
+    testWidgets('再生ボタンでスライドショー画面へ遷移する', (tester) async {
+      await pumpHome(
+        tester,
+        presets: [
+          SlideshowPreset(
+            id: '1',
+            name: '旅行',
+            items: [PresetItem(type: PresetItemType.image, path: '/img/a.jpg')],
+          ),
+        ],
+      );
+
+      await tester.tap(find.byKey(HomeScreen.presetPlayButtonKey('1')));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
 
@@ -162,6 +157,51 @@ void main() {
       // Dispose the screen to release pending timers
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
+    });
+
+    testWidgets('解決結果が0枚の場合はスナックバーが表示される', (tester) async {
+      await pumpHome(
+        tester,
+        presets: [SlideshowPreset(id: '1', name: '旅行')],
+      );
+
+      await tester.tap(find.byKey(HomeScreen.presetPlayButtonKey('1')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.byType(SlideshowScreen), findsNothing);
+    });
+  });
+
+  group('HomeScreen 表示切替', () {
+    testWidgets('表示切替ボタンでリスト表示になる', (tester) async {
+      await pumpHome(
+        tester,
+        presets: [SlideshowPreset(id: '1', name: '旅行')],
+      );
+      expect(find.byType(GridView), findsOneWidget);
+
+      await tester.tap(find.byKey(HomeScreen.viewModeButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ListView), findsOneWidget);
+      expect(find.byType(GridView), findsNothing);
+    });
+  });
+
+  group('HomeScreen インポート', () {
+    testWidgets('インポートメニューからプリセットを取り込める', (tester) async {
+      final exported = encodePresetExport([
+        SlideshowPreset(id: 'old', name: 'インポート'),
+      ]);
+      await pumpHome(tester, importResult: exported);
+
+      await tester.tap(find.byKey(HomeScreen.importMenuButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(HomeScreen.importMenuItemKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('インポート'), findsOneWidget);
     });
   });
 

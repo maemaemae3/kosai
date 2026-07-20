@@ -1,0 +1,206 @@
+// Tests for the preset detail screen (item management)
+//
+// Under test: PresetDetailScreen
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kosai/src/controllers/theme_controller.dart';
+import 'package:kosai/src/models/slideshow_preset.dart';
+import 'package:kosai/src/screens/preset_detail_screen.dart';
+import 'package:kosai/src/screens/slideshow_screen.dart';
+import 'package:kosai/src/services/preset_image_resolver.dart';
+import 'package:kosai/src/services/presets_repository.dart';
+import 'package:kosai/src/services/screen_awake_service.dart';
+import 'package:kosai/src/services/settings_repository.dart';
+
+import '../../helpers/in_memory_key_value_store.dart';
+import '../../helpers/preset_stubs.dart';
+
+class FakeScreenAwakeService implements ScreenAwakeService {
+  @override
+  Future<void> enable() async {}
+
+  @override
+  Future<void> disable() async {}
+}
+
+Future<void> pumpDetail(
+  WidgetTester tester, {
+  SlideshowPreset? preset,
+  String? pickedDirectory = '/photos',
+  List<String>? pickedImages,
+  bool permissionGranted = true,
+  Map<String, List<String>>? imagesByPath,
+  StubPresetTransferService? transferService,
+}) async {
+  final settingsRepository = SettingsRepository(InMemoryKeyValueStore());
+  await tester.pumpWidget(
+    MaterialApp(
+      home: PresetDetailScreen(
+        preset: preset ?? SlideshowPreset(id: '1', name: '旅行'),
+        presetsRepository: PresetsRepository(InMemoryKeyValueStore()),
+        settingsRepository: settingsRepository,
+        themeController: ThemeController(settingsRepository),
+        directoryPicker: StubDirectoryPicker(pickedDirectory),
+        imageFilePicker: StubImageFilePicker(pickedImages ?? const ['/img/a.jpg']),
+        permissionService: StubMediaPermissionService(granted: permissionGranted),
+        resolver: PresetImageResolver(
+          FakeImageDirectoryService(imagesByPath ?? const {}),
+        ),
+        transferService: transferService ?? StubPresetTransferService(),
+        screenAwakeService: FakeScreenAwakeService(),
+      ),
+    ),
+  );
+}
+
+void main() {
+  group('PresetDetailScreen 初期表示', () {
+    testWidgets('項目が無い場合は空状態が表示され開始ボタンは無効', (tester) async {
+      await pumpDetail(tester);
+
+      expect(find.text('旅行'), findsOneWidget);
+      final button = tester.widget<FilledButton>(
+        find.byKey(PresetDetailScreen.startButtonKey),
+      );
+      expect(button.onPressed, isNull);
+    });
+  });
+
+  group('PresetDetailScreen 項目の追加', () {
+    testWidgets('FABをタップするとディレクトリ追加と画像追加の選択肢が表示される', (tester) async {
+      await pumpDetail(tester);
+
+      await tester.tap(find.byKey(PresetDetailScreen.addItemFabKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(PresetDetailScreen.addDirectoryOptionKey), findsOneWidget);
+      expect(find.byKey(PresetDetailScreen.addImagesOptionKey), findsOneWidget);
+    });
+
+    testWidgets('ディレクトリを追加すると一覧に表示される', (tester) async {
+      await pumpDetail(tester);
+
+      await tester.tap(find.byKey(PresetDetailScreen.addItemFabKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(PresetDetailScreen.addDirectoryOptionKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('/photos'), findsOneWidget);
+    });
+
+    testWidgets('画像を追加すると一覧に表示される', (tester) async {
+      await pumpDetail(tester, pickedImages: const ['/img/a.jpg', '/img/b.jpg']);
+
+      await tester.tap(find.byKey(PresetDetailScreen.addItemFabKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(PresetDetailScreen.addImagesOptionKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('/img/a.jpg'), findsOneWidget);
+      expect(find.text('/img/b.jpg'), findsOneWidget);
+    });
+
+    testWidgets('権限が拒否されている場合は警告文が表示される', (tester) async {
+      await pumpDetail(tester, permissionGranted: false);
+
+      await tester.tap(find.byKey(PresetDetailScreen.addItemFabKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(PresetDetailScreen.addDirectoryOptionKey));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('権限'), findsOneWidget);
+    });
+  });
+
+  group('PresetDetailScreen 項目の選択と削除', () {
+    testWidgets('長押しで選択モードになり削除できる', (tester) async {
+      await pumpDetail(tester, pickedImages: const ['/img/a.jpg']);
+      await tester.tap(find.byKey(PresetDetailScreen.addItemFabKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(PresetDetailScreen.addImagesOptionKey));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('/img/a.jpg'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(PresetDetailScreen.removeSelectedButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(PresetDetailScreen.removeSelectedConfirmKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('/img/a.jpg'), findsNothing);
+    });
+  });
+
+  group('PresetDetailScreen 名前の変更', () {
+    testWidgets('名前を編集するとAppBarのタイトルが変わる', (tester) async {
+      await pumpDetail(tester);
+
+      await tester.tap(find.byKey(PresetDetailScreen.renameButtonKey));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(PresetDetailScreen.renameFieldKey),
+        '旅行2',
+      );
+      await tester.tap(find.byKey(PresetDetailScreen.renameApplyKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('旅行2'), findsOneWidget);
+      expect(find.text('旅行'), findsNothing);
+    });
+  });
+
+  group('PresetDetailScreen エクスポート', () {
+    testWidgets('エクスポートボタンをタップするとスナックバーが表示される', (tester) async {
+      await pumpDetail(tester);
+
+      await tester.tap(find.byKey(PresetDetailScreen.exportButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+  });
+
+  group('PresetDetailScreen スライドショー開始', () {
+    testWidgets('解決した画像とともにスライドショー画面へ遷移する', (tester) async {
+      await pumpDetail(
+        tester,
+        preset: SlideshowPreset(
+          id: '1',
+          name: '旅行',
+          items: [PresetItem(type: PresetItemType.directory, path: '/photos')],
+        ),
+        imagesByPath: const {
+          '/photos': ['/photos/a.jpg'],
+        },
+      );
+
+      await tester.tap(find.byKey(PresetDetailScreen.startButtonKey));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(SlideshowScreen), findsOneWidget);
+
+      // Dispose the screen to release pending timers
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    testWidgets('解決結果が0枚の場合はスナックバーが表示される', (tester) async {
+      await pumpDetail(
+        tester,
+        preset: SlideshowPreset(
+          id: '1',
+          name: '旅行',
+          items: [PresetItem(type: PresetItemType.directory, path: '/photos')],
+        ),
+        imagesByPath: const {},
+      );
+
+      await tester.tap(find.byKey(PresetDetailScreen.startButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.byType(SlideshowScreen), findsNothing);
+    });
+  });
+}

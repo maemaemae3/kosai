@@ -1,0 +1,331 @@
+import 'package:flutter/material.dart';
+
+import '../controllers/preset_detail_controller.dart';
+import '../controllers/theme_controller.dart';
+import '../models/slideshow_preset.dart';
+import '../services/directory_picker.dart';
+import '../services/image_directory_service.dart';
+import '../services/image_file_picker.dart';
+import '../services/media_permission_service.dart';
+import '../services/preset_image_resolver.dart';
+import '../services/preset_transfer_service.dart';
+import '../services/presets_repository.dart';
+import '../services/screen_awake_service.dart';
+import '../services/settings_repository.dart';
+import 'slideshow_screen.dart';
+
+/// Screen for managing a single preset's directories and images.
+class PresetDetailScreen extends StatefulWidget {
+  PresetDetailScreen({
+    super.key,
+    required this.preset,
+    required this.presetsRepository,
+    required this.settingsRepository,
+    required this.themeController,
+    this.directoryPicker = const FilePickerDirectoryPicker(),
+    this.imageFilePicker = const FilePickerImageFilePicker(),
+    this.permissionService = const PermissionHandlerMediaPermissionService(),
+    PresetImageResolver? resolver,
+    this.transferService = const FilePickerPresetTransferService(),
+    this.screenAwakeService = const WakelockScreenAwakeService(),
+  }) : resolver = resolver ?? PresetImageResolver(ImageDirectoryService());
+
+  static const Key addItemFabKey = Key('preset_detail_add_fab');
+  static const Key addDirectoryOptionKey =
+      Key('preset_detail_add_directory_option');
+  static const Key addImagesOptionKey =
+      Key('preset_detail_add_images_option');
+  static const Key renameButtonKey = Key('preset_detail_rename_button');
+  static const Key renameFieldKey = Key('preset_detail_rename_field');
+  static const Key renameApplyKey = Key('preset_detail_rename_apply');
+  static const Key exportButtonKey = Key('preset_detail_export_button');
+  static const Key removeSelectedButtonKey =
+      Key('preset_detail_remove_selected_button');
+  static const Key removeSelectedConfirmKey =
+      Key('preset_detail_remove_selected_confirm');
+  static const Key startButtonKey = Key('preset_detail_start_button');
+
+  /// Key for the tile of a single item, so tests can find/interact with it.
+  static Key itemTileKey(PresetItem item) =>
+      Key('preset_item_${item.type.name}_${item.path}');
+
+  final SlideshowPreset preset;
+  final PresetsRepository presetsRepository;
+  final SettingsRepository settingsRepository;
+  final ThemeController themeController;
+  final DirectoryPicker directoryPicker;
+  final ImageFilePicker imageFilePicker;
+  final MediaPermissionService permissionService;
+  final PresetImageResolver resolver;
+  final PresetTransferService transferService;
+  final ScreenAwakeService screenAwakeService;
+
+  @override
+  State<PresetDetailScreen> createState() => _PresetDetailScreenState();
+}
+
+class _PresetDetailScreenState extends State<PresetDetailScreen> {
+  late final PresetDetailController _controller = PresetDetailController(
+    preset: widget.preset,
+    repository: widget.presetsRepository,
+    directoryPicker: widget.directoryPicker,
+    imageFilePicker: widget.imageFilePicker,
+    permissionService: widget.permissionService,
+    resolver: widget.resolver,
+    transferService: widget.transferService,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _showAddItemSheet() {
+    return showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: .min,
+          children: [
+            ListTile(
+              key: PresetDetailScreen.addDirectoryOptionKey,
+              leading: const Icon(Icons.folder_outlined),
+              title: const Text('ディレクトリを追加'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _controller.addDirectory();
+              },
+            ),
+            ListTile(
+              key: PresetDetailScreen.addImagesOptionKey,
+              leading: const Icon(Icons.image_outlined),
+              title: const Text('画像を追加'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _controller.addImages();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _rename() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => _RenameDialog(initialValue: _controller.preset.name),
+    );
+    if (name == null) {
+      return;
+    }
+    await _controller.rename(name);
+  }
+
+  Future<void> _confirmRemoveSelected() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('選択した項目を削除'),
+        content: const Text('プリセットから外すだけで、ファイル自体は削除されません。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('キャンセル'),
+          ),
+          FilledButton(
+            key: PresetDetailScreen.removeSelectedConfirmKey,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('削除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _controller.removeSelected();
+    }
+  }
+
+  Future<void> _export() async {
+    final exported = await _controller.exportPreset();
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(exported ? 'エクスポートしました' : 'エクスポートをキャンセルしました')),
+    );
+  }
+
+  Future<void> _startSlideshow() async {
+    final images = await _controller.resolveImages();
+    if (!mounted) {
+      return;
+    }
+    if (images.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('再生できる画像がありません')),
+      );
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SlideshowScreen(
+          imagePaths: images,
+          settingsRepository: widget.settingsRepository,
+          themeController: widget.themeController,
+          screenAwakeService: widget.screenAwakeService,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) => Scaffold(
+        appBar: _controller.selectionMode
+            ? AppBar(
+                leading: IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: _controller.clearSelection,
+                ),
+                title: Text('${_controller.selectedItems.length}件選択'),
+                actions: [
+                  IconButton(
+                    key: PresetDetailScreen.removeSelectedButtonKey,
+                    icon: const Icon(Icons.delete),
+                    tooltip: '削除',
+                    onPressed: _confirmRemoveSelected,
+                  ),
+                ],
+              )
+            : AppBar(
+                title: Text(_controller.preset.name),
+                actions: [
+                  IconButton(
+                    key: PresetDetailScreen.renameButtonKey,
+                    icon: const Icon(Icons.edit),
+                    tooltip: '名前を編集',
+                    onPressed: _rename,
+                  ),
+                  IconButton(
+                    key: PresetDetailScreen.exportButtonKey,
+                    icon: const Icon(Icons.ios_share),
+                    tooltip: 'エクスポート',
+                    onPressed: _export,
+                  ),
+                ],
+              ),
+        body: Column(
+          crossAxisAlignment: .stretch,
+          children: [
+            if (_controller.permissionDenied)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('画像へのアクセス権限が許可されていません'),
+              ),
+            Expanded(
+              child: _controller.preset.items.isEmpty
+                  ? const Center(child: Text('項目がありません'))
+                  : _buildItemList(),
+            ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton(
+          key: PresetDetailScreen.addItemFabKey,
+          onPressed: _showAddItemSheet,
+          child: const Icon(Icons.add),
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: FilledButton.icon(
+              key: PresetDetailScreen.startButtonKey,
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Start slideshow'),
+              onPressed:
+                  _controller.preset.items.isEmpty ? null : _startSlideshow,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildItemList() {
+    final items = _controller.preset.items;
+    return ListView.builder(
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final selected = _controller.selectedItems.contains(item);
+        return ListTile(
+          key: PresetDetailScreen.itemTileKey(item),
+          selected: selected,
+          leading: Icon(
+            item.type == PresetItemType.directory
+                ? Icons.folder
+                : Icons.image,
+          ),
+          title: Text(item.path, maxLines: 1, overflow: .ellipsis),
+          trailing: selected
+              ? const Icon(Icons.check_circle, color: Colors.lightGreen)
+              : null,
+          onTap: _controller.selectionMode
+              ? () => _controller.toggleSelected(item)
+              : null,
+          onLongPress: () => _controller.startSelection(item),
+        );
+      },
+    );
+  }
+}
+
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.initialValue});
+
+  final String initialValue;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initialValue);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isValid = _controller.text.trim().isNotEmpty;
+    return AlertDialog(
+      title: const Text('名前を編集'),
+      content: TextField(
+        key: PresetDetailScreen.renameFieldKey,
+        controller: _controller,
+        autofocus: true,
+        onChanged: (_) => setState(() {}),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('キャンセル'),
+        ),
+        FilledButton(
+          key: PresetDetailScreen.renameApplyKey,
+          onPressed: isValid
+              ? () => Navigator.of(context).pop(_controller.text.trim())
+              : null,
+          child: const Text('決定'),
+        ),
+      ],
+    );
+  }
+}
