@@ -187,6 +187,150 @@
          in2="comp1"
          id="feComposite39" />
     </filter>
+    <filter
+       style="color-interpolation-filters:sRGB;"
+       inkscape:label="Drop Shadow"
+       id="filter9"
+       x="-0.13156206"
+       y="-0.13156206"
+       width="1.2631241"
+       height="1.2631241">
+      <feFlood
+         result="flood"
+         in="SourceGraphic"
+         flood-opacity="0.396078"
+         flood-color="rgb(0,0,0)"
+         id="feFlood8" />
+      <feGaussianBlur
+         result="blur"
+         in="SourceGraphic"
+         stdDeviation="5.000000"
+         id="feGaussianBlur8" />
+      <feOffset
+         result="offset"
+         in="blur"
+         dx="0.000000"
+         dy="0.000000"
+         id="feOffset8" />
+      <feComposite
+         result="comp1"
+         operator="in"
+         in="flood"
+         in2="offset"
+         id="feComposite8" />
+      <feComposite
+         result="fbSourceGraphic"
+         operator="over"
+         in="SourceGraphic"
+         in2="comp1"
+         id="feComposite9" />
+      <feColorMatrix
+         result="fbSourceGraphicAlpha"
+         in="fbSourceGraphic"
+         values="0 0 0 -1 0 0 0 0 -1 0 0 0 0 -1 0 0 0 0 1 0"
+         id="feColorMatrix9" />
+      <feFlood
+         id="feFlood9"
+         result="flood"
+         in="fbSourceGraphic"
+         flood-opacity="0.396078"
+         flood-color="rgb(0,0,0)" />
+      <feGaussianBlur
+         id="feGaussianBlur9"
+         result="blur"
+         in="fbSourceGraphic"
+         stdDeviation="5.000000" />
+      <feOffset
+         id="feOffset9"
+         result="offset"
+         in="blur"
+         dx="0.000000"
+         dy="0.000000" />
+      <feComposite
+         id="feComposite10"
+         result="comp1"
+         operator="in"
+         in="flood"
+         in2="offset" />
+      <feComposite
+         id="feComposite11"
+         result="comp2"
+         operator="over"
+         in="fbSourceGraphic"
+         in2="comp1" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB;"
+       inkscape:label="Drop Shadow"
+       id="filter13"
+       x="-0.030111568"
+       y="-0.10350229"
+       width="0.98521713"
+       height="1.2070046">
+      <feFlood
+         result="flood"
+         in="SourceGraphic"
+         flood-opacity="0.396078"
+         flood-color="rgb(0,0,0)"
+         id="feFlood11" />
+      <feGaussianBlur
+         result="blur"
+         in="SourceGraphic"
+         stdDeviation="5.000000"
+         id="feGaussianBlur11" />
+      <feOffset
+         result="offset"
+         in="blur"
+         dx="0.000000"
+         dy="0.000000"
+         id="feOffset11" />
+      <feComposite
+         result="comp1"
+         operator="in"
+         in="flood"
+         in2="offset"
+         id="feComposite12" />
+      <feComposite
+         result="fbSourceGraphic"
+         operator="over"
+         in="SourceGraphic"
+         in2="comp1"
+         id="feComposite13" />
+      <feColorMatrix
+         result="fbSourceGraphicAlpha"
+         in="fbSourceGraphic"
+         values="0 0 0 -1 0 0 0 0 -1 0 0 0 0 -1 0 0 0 0 1 0"
+         id="feColorMatrix13" />
+      <feFlood
+         id="feFlood13"
+         result="flood"
+         in="fbSourceGraphic"
+         flood-opacity="0.396078"
+         flood-color="rgb(0,0,0)" />
+      <feGaussianBlur
+         id="feGaussianBlur13"
+         result="blur"
+         in="fbSourceGraphic"
+         stdDeviation="5.000000" />
+      <feOffset
+         id="feOffset13"
+         result="offset"
+         in="blur"
+         dx="0.000000"
+         dy="0.000000" />
+      <feComposite
+         id="feComposite14"
+         result="comp1"
+         operator="in"
+         in="flood"
+         in2="offset" />
+      <feComposite
+         id="feComposite15"
+         result="comp2"
+         operator="over"
+         in="fbSourceGraphic"
+         in2="comp1" />
+    </filter>
   </defs>
   <sodipodi:namedview
      id="namedview9"
@@ -198,14 +342,14 @@
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#d1d1d1"
      inkscape:zoom="1.1020922"
-     inkscape:cx="274.47794"
-     inkscape:cy="284.00528"
-     inkscape:window-width="1831"
-     inkscape:window-height="1041"
-     inkscape:window-x="2000"
-     inkscape:window-y="0"
+     inkscape:cx="353.87239"
+     inkscape:cy="257.69169"
+     inkscape:window-width="1429"
+     inkscape:window-height="781"
+     inkscape:window-x="411"
+     inkscape:window-y="75"
      inkscape:window-maximized="0"
-     inkscape:current-layer="play" />
+     inkscape:current-layer="svg9" />
   <!-- Background -->
   <rect
      x="16"
@@ -251,8 +395,8 @@
   <!-- Photo -->
   <g
      id="g32"
-     style="filter:url(#filter37)"
-     transform="translate(0,-15.981016)">
+     transform="translate(0,-15.981016)"
+     style="filter:url(#filter13)">
     <path
        id="rect4-6"
        style="fill:url(#linearGradient33);fill-opacity:1;stroke-width:0.855313"
@@ -291,20 +435,21 @@
   <g
      id="play"
      transform="matrix(0.75642811,0,0,0.75642811,104.04678,97.559454)"
-     style="filter:url(#filter39)">
+     style="filter:url(#filter9)">
     <circle
        cx="360"
        cy="314.87305"
-       r="54"
+       r="91.211708"
        fill="#ffffff"
-       id="circle6" />
+       id="circle6"
+       style="display:inline;stroke-width:1.68911" />
     <path
        fill="#2d7bf4"
        d="m 343,321.14011 v 29.71978 a 4.7670525,4.7670525 30.354319 0 0 7.09934,4.15755 l 26.80132,-15.03488 a 4.5664014,4.5664014 90 0 0 0,-7.96512 L 350.09934,316.98256 A 4.7670525,4.7670525 149.64568 0 0 343,321.14011 Z"
        id="path7"
-       inkscape:path-effect="#path-effect36"
+       transform="matrix(2.9306785,0,0,2.9306785,-688.79848,-669.83493)"
        inkscape:original-d="m 343,313 v 46 l 41,-23 z"
-       transform="matrix(1.2284851,0,0,1.2284851,-80.121867,-98.342242)" />
+       inkscape:path-effect="#path-effect36" />
   </g>
   <!-- Pagination -->
 </svg>
