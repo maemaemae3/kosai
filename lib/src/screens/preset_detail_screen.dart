@@ -7,6 +7,7 @@ import '../controllers/theme_controller.dart';
 import '../models/preset_view_mode.dart';
 import '../models/slideshow_preset.dart';
 import '../services/directory_picker.dart';
+import '../services/image_copy_service.dart';
 import '../services/image_directory_service.dart';
 import '../services/image_file_picker.dart';
 import '../services/media_permission_service.dart';
@@ -31,6 +32,7 @@ class PresetDetailScreen extends StatefulWidget {
     this.permissionService = const PermissionHandlerMediaPermissionService(),
     PresetImageResolver? resolver,
     this.transferService = const FilePickerPresetTransferService(),
+    this.copyService = const IoImageCopyService(),
     this.screenAwakeService = const WakelockScreenAwakeService(),
   })  : imageDirectoryService = imageDirectoryService ?? ImageDirectoryService(),
         resolver = resolver ??
@@ -45,6 +47,12 @@ class PresetDetailScreen extends StatefulWidget {
   static const Key renameFieldKey = Key('preset_detail_rename_field');
   static const Key renameApplyKey = Key('preset_detail_rename_apply');
   static const Key exportButtonKey = Key('preset_detail_export_button');
+  static const Key copyToFolderButtonKey =
+      Key('preset_detail_copy_to_folder_button');
+  static const Key copyFolderNameFieldKey =
+      Key('preset_detail_copy_folder_name_field');
+  static const Key copyFolderNameApplyKey =
+      Key('preset_detail_copy_folder_name_apply');
   static const Key removeSelectedButtonKey =
       Key('preset_detail_remove_selected_button');
   static const Key removeSelectedConfirmKey =
@@ -66,6 +74,7 @@ class PresetDetailScreen extends StatefulWidget {
   final MediaPermissionService permissionService;
   final PresetImageResolver resolver;
   final PresetTransferService transferService;
+  final ImageCopyService copyService;
   final ScreenAwakeService screenAwakeService;
 
   @override
@@ -84,6 +93,7 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
     permissionService: widget.permissionService,
     resolver: widget.resolver,
     transferService: widget.transferService,
+    copyService: widget.copyService,
   );
 
   @override
@@ -168,6 +178,34 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
     );
   }
 
+  Future<void> _copyToFolder() async {
+    final folderName = await showDialog<String>(
+      context: context,
+      builder: (context) => const _CopyFolderNameDialog(),
+    );
+    // Null means the dialog was dismissed/cancelled.
+    if (folderName == null) {
+      return;
+    }
+    final copied = await _controller.copyImages(newFolderName: folderName);
+    if (!mounted) {
+      return;
+    }
+    final String message;
+    if (copied == null) {
+      message = _controller.permissionDenied
+          ? '画像へのアクセス権限が許可されていません'
+          : 'コピーをキャンセルしました';
+    } else if (copied == 0) {
+      message = 'コピーできる画像がありません';
+    } else {
+      message = '$copied枚コピーしました';
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
   Future<void> _startSlideshow() async {
     final images = await _controller.resolveImages();
     if (!mounted) {
@@ -238,6 +276,14 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
                     icon: const Icon(Icons.edit),
                     tooltip: '名前を編集',
                     onPressed: _rename,
+                  ),
+                  IconButton(
+                    key: PresetDetailScreen.copyToFolderButtonKey,
+                    icon: const Icon(Icons.drive_file_move_outlined),
+                    tooltip: 'フォルダにコピー',
+                    onPressed: _controller.preset.items.isEmpty
+                        ? null
+                        : _copyToFolder,
                   ),
                   IconButton(
                     key: PresetDetailScreen.exportButtonKey,
@@ -410,6 +456,57 @@ class _RenameDialogState extends State<_RenameDialog> {
               ? () => Navigator.of(context).pop(_controller.text.trim())
               : null,
           child: const Text('決定'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks for an optional new folder name before copying preset images.
+/// Popping with an empty string means "copy directly into the chosen folder".
+class _CopyFolderNameDialog extends StatefulWidget {
+  const _CopyFolderNameDialog();
+
+  @override
+  State<_CopyFolderNameDialog> createState() => _CopyFolderNameDialogState();
+}
+
+class _CopyFolderNameDialogState extends State<_CopyFolderNameDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('フォルダにコピー'),
+      content: Column(
+        mainAxisSize: .min,
+        crossAxisAlignment: .stretch,
+        children: [
+          const Text('新しいフォルダ名（空欄でコピー先にそのまま保存）'),
+          const SizedBox(height: 8),
+          TextField(
+            key: PresetDetailScreen.copyFolderNameFieldKey,
+            controller: _controller,
+            autofocus: true,
+            decoration: const InputDecoration(hintText: '例: 旅行の写真'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('キャンセル'),
+        ),
+        FilledButton(
+          key: PresetDetailScreen.copyFolderNameApplyKey,
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: const Text('コピー先を選ぶ'),
         ),
       ],
     );

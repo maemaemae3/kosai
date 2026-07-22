@@ -31,6 +31,7 @@ Future<void> pumpDetail(
   bool permissionGranted = true,
   Map<String, List<String>>? imagesByPath,
   StubPresetTransferService? transferService,
+  SpyImageCopyService? copyService,
   PresetsRepository? presetsRepository,
 }) async {
   final settingsRepository = SettingsRepository(InMemoryKeyValueStore());
@@ -49,6 +50,7 @@ Future<void> pumpDetail(
         permissionService: StubMediaPermissionService(granted: permissionGranted),
         resolver: PresetImageResolver(directoryService),
         transferService: transferService ?? StubPresetTransferService(),
+        copyService: copyService ?? SpyImageCopyService(),
         screenAwakeService: FakeScreenAwakeService(),
       ),
     ),
@@ -223,6 +225,82 @@ void main() {
       await tester.tap(find.byKey(PresetDetailScreen.exportButtonKey));
       await tester.pumpAndSettle();
 
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+  });
+
+  group('PresetDetailScreen フォルダにコピー', () {
+    SlideshowPreset presetWithDir() => SlideshowPreset(
+          id: '1',
+          name: '旅行',
+          items: [PresetItem(type: PresetItemType.directory, path: '/photos')],
+        );
+
+    testWidgets('項目が無い場合はコピーボタンが無効', (tester) async {
+      await pumpDetail(tester);
+
+      final button = tester.widget<IconButton>(
+        find.byKey(PresetDetailScreen.copyToFolderButtonKey),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('コピーボタンをタップするとフォルダ名の入力ダイアログが表示される', (tester) async {
+      await pumpDetail(
+        tester,
+        preset: presetWithDir(),
+        imagesByPath: const {
+          '/photos': ['/photos/a.jpg'],
+        },
+      );
+
+      await tester.tap(find.byKey(PresetDetailScreen.copyToFolderButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(PresetDetailScreen.copyFolderNameFieldKey),
+          findsOneWidget);
+    });
+
+    testWidgets('コピー先を選ぶと解決した画像がコピーされスナックバーが表示される', (tester) async {
+      final copyService = SpyImageCopyService(copiedCount: 1);
+      await pumpDetail(
+        tester,
+        preset: presetWithDir(),
+        pickedDirectory: '/dest',
+        imagesByPath: const {
+          '/photos': ['/photos/a.jpg'],
+        },
+        copyService: copyService,
+      );
+
+      await tester.tap(find.byKey(PresetDetailScreen.copyToFolderButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(PresetDetailScreen.copyFolderNameApplyKey));
+      await tester.pumpAndSettle();
+
+      expect(copyService.lastSourcePaths, ['/photos/a.jpg']);
+      expect(copyService.lastDirectoryPath, '/dest');
+      expect(find.text('1枚コピーしました'), findsOneWidget);
+    });
+
+    testWidgets('権限が拒否されている場合はコピーされず警告のスナックバーが出る', (tester) async {
+      final copyService = SpyImageCopyService();
+      await pumpDetail(
+        tester,
+        preset: presetWithDir(),
+        permissionGranted: false,
+        imagesByPath: const {
+          '/photos': ['/photos/a.jpg'],
+        },
+        copyService: copyService,
+      );
+
+      await tester.tap(find.byKey(PresetDetailScreen.copyToFolderButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(PresetDetailScreen.copyFolderNameApplyKey));
+      await tester.pumpAndSettle();
+
+      expect(copyService.callCount, 0);
       expect(find.byType(SnackBar), findsOneWidget);
     });
   });

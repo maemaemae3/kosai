@@ -21,6 +21,8 @@ PresetDetailController createController({
   List<String>? pickedImages,
   bool permissionGranted = true,
   StubPresetTransferService? transferService,
+  SpyImageCopyService? copyService,
+  PresetImageResolver? resolver,
 }) {
   return PresetDetailController(
     preset: preset ?? SlideshowPreset(id: '1', name: '旅行'),
@@ -34,8 +36,9 @@ PresetDetailController createController({
     ),
     imageFilePicker: StubImageFilePicker(pickedImages ?? const ['/img/a.jpg']),
     permissionService: StubMediaPermissionService(granted: permissionGranted),
-    resolver: PresetImageResolver(ImageDirectoryService()),
+    resolver: resolver ?? PresetImageResolver(ImageDirectoryService()),
     transferService: transferService ?? StubPresetTransferService(),
+    copyService: copyService ?? SpyImageCopyService(),
   );
 }
 
@@ -218,6 +221,120 @@ void main() {
       final result = await sut.resolveImages();
 
       expect(result, [imagePath]);
+    });
+  });
+
+  group('PresetDetailController.copyImages', () {
+    SlideshowPreset presetWithImages() => SlideshowPreset(
+          id: '1',
+          name: '旅行',
+          items: [
+            PresetItem(type: PresetItemType.image, path: '/img/a.jpg'),
+            PresetItem(type: PresetItemType.image, path: '/img/b.jpg'),
+          ],
+        );
+
+    test('解決した画像を選択したフォルダへ渡しコピー枚数を返す', () async {
+      final copyService = SpyImageCopyService(copiedCount: 2);
+      final sut = createController(
+        preset: presetWithImages(),
+        pickedDirectory: '/dest',
+        copyService: copyService,
+      );
+
+      final result = await sut.copyImages();
+
+      expect(result, 2);
+      expect(copyService.lastSourcePaths, ['/img/a.jpg', '/img/b.jpg']);
+      expect(copyService.lastDirectoryPath, '/dest');
+    });
+
+    test('新規フォルダ名を指定するとサブフォルダのパスへ渡す', () async {
+      final copyService = SpyImageCopyService();
+      final sut = createController(
+        preset: presetWithImages(),
+        pickedDirectory: '/dest',
+        copyService: copyService,
+      );
+
+      await sut.copyImages(newFolderName: '旅行の写真');
+
+      expect(
+        copyService.lastDirectoryPath,
+        '/dest${Platform.pathSeparator}旅行の写真',
+      );
+    });
+
+    test('新規フォルダ名の禁止文字は除去される', () async {
+      final copyService = SpyImageCopyService();
+      final sut = createController(
+        preset: presetWithImages(),
+        pickedDirectory: '/dest',
+        copyService: copyService,
+      );
+
+      await sut.copyImages(newFolderName: 'a/b:c');
+
+      expect(
+        copyService.lastDirectoryPath,
+        '/dest${Platform.pathSeparator}abc',
+      );
+    });
+
+    test('新規フォルダ名が空白のみの場合は選択したフォルダへ直接コピーする', () async {
+      final copyService = SpyImageCopyService();
+      final sut = createController(
+        preset: presetWithImages(),
+        pickedDirectory: '/dest',
+        copyService: copyService,
+      );
+
+      await sut.copyImages(newFolderName: '   ');
+
+      expect(copyService.lastDirectoryPath, '/dest');
+    });
+
+    test('フォルダ選択がキャンセルされたらnullを返しコピーしない', () async {
+      final copyService = SpyImageCopyService();
+      final sut = createController(
+        preset: presetWithImages(),
+        pickedDirectory: null,
+        copyService: copyService,
+      );
+
+      final result = await sut.copyImages();
+
+      expect(result, isNull);
+      expect(copyService.callCount, 0);
+    });
+
+    test('権限が拒否された場合はnullを返しコピーしない', () async {
+      final copyService = SpyImageCopyService();
+      final sut = createController(
+        preset: presetWithImages(),
+        permissionGranted: false,
+        copyService: copyService,
+      );
+
+      final result = await sut.copyImages();
+
+      expect(result, isNull);
+      expect(sut.permissionDenied, isTrue);
+      expect(copyService.callCount, 0);
+    });
+
+    test('コピー対象の画像が0枚の場合は0を返しコピーしない', () async {
+      final copyService = SpyImageCopyService();
+      final sut = createController(
+        preset: SlideshowPreset(id: '1', name: '旅行'),
+        pickedDirectory: '/dest',
+        copyService: copyService,
+      );
+
+      final result = await sut.copyImages();
+
+      expect(result, 0);
+      expect(copyService.callCount, 0);
     });
   });
 

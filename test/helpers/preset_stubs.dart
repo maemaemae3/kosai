@@ -1,4 +1,5 @@
 import 'package:kosai/src/services/directory_picker.dart';
+import 'package:kosai/src/services/image_copy_service.dart';
 import 'package:kosai/src/services/image_directory_service.dart';
 import 'package:kosai/src/services/image_file_picker.dart';
 import 'package:kosai/src/services/media_permission_service.dart';
@@ -61,6 +62,30 @@ class StubPresetTransferService implements PresetTransferService {
 
   @override
   Future<String?> importJson() async => importResult;
+}
+
+/// Spy ImageCopyService that records the last copy request and returns a
+/// fixed number of copied files.
+class SpyImageCopyService implements ImageCopyService {
+  SpyImageCopyService({this.copiedCount});
+
+  /// Value to return from [copyInto]; defaults to the source count.
+  final int? copiedCount;
+
+  int callCount = 0;
+  List<String>? lastSourcePaths;
+  String? lastDirectoryPath;
+
+  @override
+  Future<int> copyInto({
+    required List<String> sourcePaths,
+    required String directoryPath,
+  }) async {
+    callCount++;
+    lastSourcePaths = sourcePaths;
+    lastDirectoryPath = directoryPath;
+    return copiedCount ?? sourcePaths.length;
+  }
 }
 
 /// Fake ImageDirectoryService that returns a fixed list per directory.

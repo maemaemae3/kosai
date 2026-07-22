@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/slideshow_preset.dart';
 import '../services/directory_picker.dart';
+import '../services/image_copy_service.dart';
 import '../services/image_directory_service.dart';
 import '../services/image_file_picker.dart';
 import '../services/media_permission_service.dart';
@@ -20,6 +23,7 @@ class PresetDetailController extends ChangeNotifier {
     required this._permissionService,
     required this._resolver,
     required this._transferService,
+    required this._copyService,
   });
 
   final PresetsRepository _repository;
@@ -29,6 +33,7 @@ class PresetDetailController extends ChangeNotifier {
   final MediaPermissionService _permissionService;
   final PresetImageResolver _resolver;
   final PresetTransferService _transferService;
+  final ImageCopyService _copyService;
 
   SlideshowPreset _preset;
   bool _permissionDenied = false;
@@ -122,6 +127,39 @@ class PresetDetailController extends ChangeNotifier {
   /// Resolves the preset's items into a playable list of image paths.
   Future<List<String>> resolveImages() => _resolver.resolve(_preset);
 
+  /// Checks permissions, opens the directory picker, and copies the preset's
+  /// resolved images into the chosen folder. When [newFolderName] is non-blank,
+  /// a subfolder of that name is created under the chosen folder and the images
+  /// are copied there.
+  ///
+  /// Returns the number of images copied, 0 when the preset resolves to no
+  /// images, or null when permission is denied or the picker is cancelled.
+  Future<int?> copyImages({String? newFolderName}) async {
+    if (!await _permissionService.ensurePhotoAccess()) {
+      _permissionDenied = true;
+      notifyListeners();
+      return null;
+    }
+    _permissionDenied = false;
+    final destination = await _directoryPicker.pickDirectory();
+    if (destination == null) {
+      notifyListeners();
+      return null;
+    }
+    final images = await _resolver.resolve(_preset);
+    if (images.isEmpty) {
+      return 0;
+    }
+    final folder = _sanitizedFolderName(newFolderName);
+    final directoryPath = folder == null
+        ? destination
+        : '$destination${Platform.pathSeparator}$folder';
+    return _copyService.copyInto(
+      sourcePaths: images,
+      directoryPath: directoryPath,
+    );
+  }
+
   /// Exports this preset as a JSON file named after it.
   /// Returns false when the user cancels the save dialog.
   Future<bool> exportPreset() => _transferService.exportJson(
@@ -161,5 +199,15 @@ class PresetDetailController extends ChangeNotifier {
   static String _sanitizedFileName(String name) {
     final sanitized = name.replaceAll(_forbiddenFileNameChars, '').trim();
     return sanitized.isEmpty ? 'preset' : sanitized;
+  }
+
+  /// Sanitizes a user-entered folder name, or returns null when it is blank
+  /// (meaning "copy directly into the chosen folder").
+  static String? _sanitizedFolderName(String? name) {
+    if (name == null) {
+      return null;
+    }
+    final sanitized = name.replaceAll(_forbiddenFileNameChars, '').trim();
+    return sanitized.isEmpty ? null : sanitized;
   }
 }
