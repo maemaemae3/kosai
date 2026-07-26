@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kosai/src/controllers/theme_controller.dart';
 import 'package:kosai/src/models/app_theme_mode.dart';
+import 'package:kosai/src/models/image_effect.dart';
 import 'package:kosai/src/models/slideshow_settings.dart';
 import 'package:kosai/src/screens/settings_screen.dart';
 import 'package:kosai/src/services/settings_repository.dart';
@@ -303,6 +304,34 @@ void main() {
 
       final saved = await repository.load();
       expect(saved.transitionEffect, TransitionEffect.slideRight);
+    });
+
+    testWidgets('画像エフェクトの変更が保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+
+      await tester.ensureVisible(
+        find.byKey(SettingsScreen.imageEffectDropdownKey),
+      );
+      await tester.tap(find.byKey(SettingsScreen.imageEffectDropdownKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('モノクロ').last);
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.imageEffect, ImageEffect.monochrome);
+    });
+
+    testWidgets('保存済みの画像エフェクトが選択されている', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await repository.save(SlideshowSettings(imageEffect: ImageEffect.sepia));
+
+      await pumpScreen(tester, repository);
+
+      final dropdown = tester.widget<DropdownButton<ImageEffect>>(
+        find.byKey(SettingsScreen.imageEffectDropdownKey),
+      );
+      expect(dropdown.value, ImageEffect.sepia);
     });
 
     testWidgets('再生順のランダム切替が保存される', (tester) async {

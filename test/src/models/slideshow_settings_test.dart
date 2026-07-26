@@ -4,6 +4,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kosai/src/models/image_effect.dart';
 import 'package:kosai/src/models/slideshow_settings.dart';
 
 /// Fake Random whose nextInt always returns a fixed value
@@ -79,6 +80,12 @@ void main() {
       final sut = SlideshowSettings();
 
       expect(sut.transitionCurve, TransitionCurve.linear);
+    });
+
+    test('画像エフェクトはなし', () {
+      final sut = SlideshowSettings();
+
+      expect(sut.imageEffect, ImageEffect.none);
     });
   });
 
@@ -283,6 +290,7 @@ void main() {
         shuffleOrder: true,
         imageCacheMegabytes: 300,
         transitionMillis: 800,
+        imageEffect: ImageEffect.monochrome,
       );
 
       final result = SlideshowSettings.fromMap(original.toMap());
@@ -319,6 +327,20 @@ void main() {
       });
 
       expect(result.transitionCurve, TransitionCurve.linear);
+    });
+
+    test('不明な画像エフェクト名はなしとして復元される', () {
+      final result = SlideshowSettings.fromMap(const {
+        'imageEffect': 'unknown',
+      });
+
+      expect(result.imageEffect, ImageEffect.none);
+    });
+
+    test('画像エフェクトを保存していない旧データはなしとして復元される', () {
+      final result = SlideshowSettings.fromMap(const {'intervalSeconds': 10});
+
+      expect(result.imageEffect, ImageEffect.none);
     });
   });
 
@@ -375,6 +397,14 @@ void main() {
       final result = sut.copyWith(transitionCurve: TransitionCurve.easeInOut);
 
       expect(result.transitionCurve, TransitionCurve.easeInOut);
+    });
+
+    test('画像エフェクトを変更できる', () {
+      final sut = SlideshowSettings();
+
+      final result = sut.copyWith(imageEffect: ImageEffect.sepia);
+
+      expect(result.imageEffect, ImageEffect.sepia);
     });
   });
 }

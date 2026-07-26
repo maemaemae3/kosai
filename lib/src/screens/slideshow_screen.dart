@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../controllers/slideshow_controller.dart';
 import '../controllers/theme_controller.dart';
+import '../models/image_effect.dart';
 import '../models/slideshow_preset.dart';
 import '../models/slideshow_settings.dart';
 import '../services/image_cache_service.dart';
@@ -318,17 +319,32 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
         animation,
         isIncoming: child.key == ValueKey(path),
       ),
-      child: Image.file(
-        File(path),
+      // The key sits on the outermost widget so the switcher (and
+      // _buildTransition) can tell the incoming image from the outgoing one
+      child: KeyedSubtree(
         key: ValueKey(path),
-        fit: settings.imageFit == ImageFit.cover ? .cover : .contain,
-        width: double.infinity,
-        height: double.infinity,
-        errorBuilder: (_, _, _) => const Center(
-          child: Icon(Icons.broken_image, size: 64, color: Colors.grey),
-        ),
+        child: _buildFilteredImage(path, settings),
       ),
     );
+  }
+
+  /// The image file with the configured [ImageEffect] applied at display time.
+  /// The file itself is left untouched; the filter runs on every frame.
+  Widget _buildFilteredImage(String path, SlideshowSettings settings) {
+    final image = Image.file(
+      File(path),
+      fit: settings.imageFit == ImageFit.cover ? .cover : .contain,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (_, _, _) => const Center(
+        child: Icon(Icons.broken_image, size: 64, color: Colors.grey),
+      ),
+    );
+    final matrix = settings.imageEffect.colorMatrix;
+    if (matrix == null) {
+      return image;
+    }
+    return ColorFiltered(colorFilter: ColorFilter.matrix(matrix), child: image);
   }
 
   Widget _buildTransition(

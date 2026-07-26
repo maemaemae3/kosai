@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kosai/src/controllers/theme_controller.dart';
+import 'package:kosai/src/models/image_effect.dart';
 import 'package:kosai/src/models/slideshow_preset.dart';
 import 'package:kosai/src/models/slideshow_settings.dart';
 import 'package:kosai/src/screens/slideshow_screen.dart';
@@ -134,6 +135,72 @@ void main() {
       final background = tester.widget<ColoredBox>(backgroundFinder);
       final context = tester.element(backgroundFinder);
       expect(background.color, Theme.of(context).colorScheme.surface);
+
+      await tearDownScreen(tester);
+    });
+  });
+
+  group('SlideshowScreen 画像エフェクト', () {
+    // The ColorFiltered applied to the displayed image
+    Finder effectFinder() => find.descendant(
+          of: find.byKey(SlideshowScreen.backgroundKey),
+          matching: find.byType(ColorFiltered),
+        );
+
+    testWidgets('エフェクトがなしのときはカラーフィルタを適用しない', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(imageEffect: ImageEffect.none),
+      );
+
+      expect(effectFinder(), findsNothing);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('モノクロのときはモノクロの行列でカラーフィルタを適用する', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(imageEffect: ImageEffect.monochrome),
+      );
+
+      final filtered = tester.widget<ColorFiltered>(effectFinder());
+      expect(
+        filtered.colorFilter,
+        ColorFilter.matrix(ImageEffect.monochrome.colorMatrix!),
+      );
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('エフェクト適用中も画像は元のファイルを読み込む', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(imageEffect: ImageEffect.sepia),
+      );
+
+      final image = tester.widget<Image>(
+        find.descendant(of: effectFinder(), matching: find.byType(Image)),
+      );
+      expect((image.image as FileImage).file.path, 'a.jpg');
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('エフェクト適用中も画像の切り替えは行われる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.none,
+          imageEffect: ImageEffect.monochrome,
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
 
       await tearDownScreen(tester);
     });

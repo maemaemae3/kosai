@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'image_effect.dart';
+
 /// Transition effect used when switching slides.
 enum TransitionEffect {
   none('なし'),
@@ -76,6 +78,7 @@ class SlideshowSettings {
     this.shuffleOrder = false,
     this.imageCacheMegabytes = 500,
     this.transitionMillis = 500,
+    this.imageEffect = ImageEffect.none,
   }) {
     _checkRange('intervalSeconds', intervalSeconds);
     _checkRange('randomMinSeconds', randomMinSeconds);
@@ -127,6 +130,9 @@ class SlideshowSettings {
         shuffleOrder: map['shuffleOrder'] as bool? ?? false,
         imageCacheMegabytes: _readInt(map, 'imageCacheMegabytes', 500),
         transitionMillis: _readInt(map, 'transitionMillis', 500),
+        imageEffect:
+            ImageEffect.values.asNameMap()[map['imageEffect'] as String? ?? ''] ??
+                ImageEffect.none,
       );
     } on ArgumentError {
       return SlideshowSettings();
@@ -190,6 +196,10 @@ class SlideshowSettings {
   /// Duration of the transition effect (milliseconds).
   final int transitionMillis;
 
+  /// Color effect applied to the image at display time.
+  /// The image files themselves are never modified.
+  final ImageEffect imageEffect;
+
   /// Duration of the transition effect. Zero for [TransitionEffect.none].
   Duration get transitionDuration => transitionEffect == TransitionEffect.none
       ? Duration.zero
@@ -220,6 +230,7 @@ class SlideshowSettings {
         'shuffleOrder': shuffleOrder,
         'imageCacheMegabytes': imageCacheMegabytes,
         'transitionMillis': transitionMillis,
+        'imageEffect': imageEffect.name,
       };
 
   /// Returns a copy with only the given fields changed. Values are validated.
@@ -235,6 +246,7 @@ class SlideshowSettings {
     bool? shuffleOrder,
     int? imageCacheMegabytes,
     int? transitionMillis,
+    ImageEffect? imageEffect,
   }) {
     return SlideshowSettings(
       intervalSeconds: intervalSeconds ?? this.intervalSeconds,
@@ -248,6 +260,7 @@ class SlideshowSettings {
       shuffleOrder: shuffleOrder ?? this.shuffleOrder,
       imageCacheMegabytes: imageCacheMegabytes ?? this.imageCacheMegabytes,
       transitionMillis: transitionMillis ?? this.transitionMillis,
+      imageEffect: imageEffect ?? this.imageEffect,
     );
   }
 
@@ -288,7 +301,8 @@ class SlideshowSettings {
       other.imageFit == imageFit &&
       other.shuffleOrder == shuffleOrder &&
       other.imageCacheMegabytes == imageCacheMegabytes &&
-      other.transitionMillis == transitionMillis;
+      other.transitionMillis == transitionMillis &&
+      other.imageEffect == imageEffect;
 
   @override
   int get hashCode => Object.hash(
@@ -303,5 +317,6 @@ class SlideshowSettings {
         shuffleOrder,
         imageCacheMegabytes,
         transitionMillis,
+        imageEffect,
       );
 }
