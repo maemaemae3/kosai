@@ -55,6 +55,11 @@ class SlideshowScreen extends StatefulWidget {
   static const Key gestureKey = Key('slideshow_gesture');
   static const Key deletePreviewKey = Key('slideshow_delete_preview');
   static const Key presetOnlyCheckboxKey = Key('slideshow_preset_only_checkbox');
+  static const Key effectMenuButtonKey = Key('slideshow_effect_menu_button');
+
+  /// Key for the picker row of the given effect. Also used by tests.
+  static Key effectOptionKey(ImageEffect effect) =>
+      Key('slideshow_effect_option_${effect.name}');
 
   final List<String> imagePaths;
   final SettingsRepository settingsRepository;
@@ -147,6 +152,20 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
       _paused = !_paused;
     });
     _scheduleNext();
+  }
+
+  /// Applies [effect] to the displayed image and persists it, keeping the
+  /// picker open so different effects can be compared.
+  Future<void> _selectEffect(ImageEffect effect) async {
+    final controller = _controller;
+    if (controller == null) {
+      return;
+    }
+    final settings = controller.settings.copyWith(imageEffect: effect);
+    setState(() {
+      controller.settings = settings;
+    });
+    await widget.settingsRepository.save(settings);
   }
 
   void _goBack() {
@@ -293,7 +312,7 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
                   ? const SizedBox.shrink()
                   : _buildImage(controller, settings),
             ),
-            if (_controlsVisible) _buildControls(),
+            if (_controlsVisible) _buildControls(settings),
           ],
         ),
       ),
@@ -386,7 +405,7 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
     );
   }
 
-  Widget _buildControls() {
+  Widget _buildControls(SlideshowSettings settings) {
     final controller = _controller;
     return SafeArea(
       child: Stack(
@@ -436,6 +455,7 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
                     tooltip: '次の画像',
                     onPressed: controller == null ? null : _goNext,
                   ),
+                  _buildEffectMenu(settings, enabled: controller != null),
                   IconButton.filledTonal(
                     icon: const Icon(Icons.delete),
                     tooltip: '画像を削除',
@@ -446,6 +466,49 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Effect button that pops a picker bubble anchored to itself. Lists every
+  /// [ImageEffect] (including "none" to clear it); tapping one applies it
+  /// immediately and keeps the bubble open so effects can be compared.
+  ///
+  /// The bubble opens upward because the button sits near the bottom edge.
+  Widget _buildEffectMenu(SlideshowSettings settings, {required bool enabled}) {
+    return MenuAnchor(
+      // A small gap between the button and the bubble
+      alignmentOffset: const Offset(0, 8),
+      consumeOutsideTap: true,
+      style: const MenuStyle(
+        maximumSize: WidgetStatePropertyAll(Size.fromHeight(360)),
+      ),
+      menuChildren: [
+        for (final effect in ImageEffect.values)
+          MenuItemButton(
+            key: SlideshowScreen.effectOptionKey(effect),
+            closeOnActivate: false,
+            trailingIcon: settings.imageEffect == effect
+                ? const Icon(Icons.check)
+                : null,
+            onPressed: () => _selectEffect(effect),
+            child: Text(effect.label),
+          ),
+      ],
+      builder: (context, menuController, _) => IconButton.filledTonal(
+        key: SlideshowScreen.effectMenuButtonKey,
+        icon: Icon(
+          menuController.isOpen
+              ? Icons.auto_awesome
+              : Icons.auto_awesome_outlined,
+        ),
+        isSelected: menuController.isOpen,
+        tooltip: '画像エフェクト',
+        onPressed: !enabled
+            ? null
+            : () => menuController.isOpen
+                ? menuController.close()
+                : menuController.open(),
       ),
     );
   }

@@ -206,6 +206,142 @@ void main() {
     });
   });
 
+  group('SlideshowScreen エフェクトの選択', () {
+    // The ColorFiltered applied to the displayed image
+    Finder effectFinder() => find.descendant(
+          of: find.byKey(SlideshowScreen.backgroundKey),
+          matching: find.byType(ColorFiltered),
+        );
+
+    // Open the controls, then open the effect picker
+    Future<void> openEffectMenu(WidgetTester tester) async {
+      await showControls(tester);
+      await tester.tap(find.byKey(SlideshowScreen.effectMenuButtonKey));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('メニューのエフェクトボタンはエフェクト未設定でも表示される', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(imageEffect: ImageEffect.none),
+      );
+
+      await showControls(tester);
+
+      expect(find.byKey(SlideshowScreen.effectMenuButtonKey), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('エフェクトボタンを押すと選択肢が吹き出しで表示される', (tester) async {
+      await pumpSlideshow(tester);
+
+      await openEffectMenu(tester);
+
+      // なしを含む全エフェクトが選択肢として並ぶ
+      for (final effect in ImageEffect.values) {
+        expect(
+          find.byKey(SlideshowScreen.effectOptionKey(effect)),
+          findsOneWidget,
+          reason: effect.name,
+        );
+      }
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('選択肢からモノクロを選ぶとエフェクトが適用される', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(imageEffect: ImageEffect.none),
+      );
+
+      expect(effectFinder(), findsNothing);
+
+      await openEffectMenu(tester);
+      await tester.tap(
+        find.byKey(SlideshowScreen.effectOptionKey(ImageEffect.monochrome)),
+      );
+      await tester.pumpAndSettle();
+
+      final filtered = tester.widget<ColorFiltered>(effectFinder());
+      expect(
+        filtered.colorFilter,
+        ColorFilter.matrix(ImageEffect.monochrome.colorMatrix!),
+      );
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('なしを選ぶとエフェクトが解除される', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(imageEffect: ImageEffect.monochrome),
+      );
+
+      expect(effectFinder(), findsOneWidget);
+
+      await openEffectMenu(tester);
+      await tester.tap(
+        find.byKey(SlideshowScreen.effectOptionKey(ImageEffect.none)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(effectFinder(), findsNothing);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('選択したエフェクトが保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SlideshowScreen(
+            imagePaths: const ['a.jpg', 'b.jpg'],
+            settingsRepository: repository,
+            themeController: ThemeController(repository),
+            screenAwakeService: SpyScreenAwakeService(),
+            imageFileService: SpyImageFileService(),
+            imageCacheService: SpyImageCacheService(),
+            imagePrecacher: (context, provider) async {},
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await openEffectMenu(tester);
+      await tester.tap(
+        find.byKey(SlideshowScreen.effectOptionKey(ImageEffect.sepia)),
+      );
+      await tester.pump();
+
+      final saved = await repository.load();
+      expect(saved.imageEffect, ImageEffect.sepia);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('もう一度ボタンを押すと選択肢が閉じる', (tester) async {
+      await pumpSlideshow(tester);
+
+      await openEffectMenu(tester);
+      expect(
+        find.byKey(SlideshowScreen.effectOptionKey(ImageEffect.none)),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(SlideshowScreen.effectMenuButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(SlideshowScreen.effectOptionKey(ImageEffect.none)),
+        findsNothing,
+      );
+
+      await tearDownScreen(tester);
+    });
+  });
+
   group('SlideshowScreen 自動送り', () {
     testWidgets('設定した秒数の経過で次の画像に切り替わる', (tester) async {
       await pumpSlideshow(

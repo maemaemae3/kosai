@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../controllers/theme_controller.dart';
 import '../models/app_theme_mode.dart';
 import '../models/custom_color_palette.dart';
-import '../models/image_effect.dart';
 import '../models/interval_input.dart';
 import '../models/slideshow_settings.dart';
 import '../services/settings_repository.dart';
@@ -53,8 +52,6 @@ class SettingsScreen extends StatefulWidget {
   static const Key transitionMillisSliderKey =
       Key('settings_transition_millis_slider');
   static const Key easingDropdownKey = Key('settings_easing_dropdown');
-  static const Key imageEffectDropdownKey =
-      Key('settings_image_effect_dropdown');
 
   final SettingsRepository repository;
   final ThemeController themeController;
@@ -106,8 +103,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildShuffleSection(settings),
                 const Divider(),
                 _buildTransitionSection(settings),
-                const Divider(),
-                _buildImageEffectSection(settings),
                 const Divider(),
                 _buildAdvancedSection(settings),
               ],
@@ -276,28 +271,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         onChanged: (effect) {
           if (effect != null) {
             _update(settings.copyWith(transitionEffect: effect));
-          }
-        },
-      ),
-    );
-  }
-
-  /// Color effect applied to the image while it is displayed.
-  /// The image files themselves are left untouched.
-  Widget _buildImageEffectSection(SlideshowSettings settings) {
-    return ListTile(
-      title: const Text('画像エフェクト'),
-      subtitle: const Text('表示するときだけ加工します（元の画像は変更しません）'),
-      trailing: DropdownButton<ImageEffect>(
-        key: SettingsScreen.imageEffectDropdownKey,
-        value: settings.imageEffect,
-        items: [
-          for (final effect in ImageEffect.values)
-            DropdownMenuItem(value: effect, child: Text(effect.label)),
-        ],
-        onChanged: (effect) {
-          if (effect != null) {
-            _update(settings.copyWith(imageEffect: effect));
           }
         },
       ),
