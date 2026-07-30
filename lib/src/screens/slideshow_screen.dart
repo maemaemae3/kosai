@@ -53,6 +53,7 @@ class SlideshowScreen extends StatefulWidget {
 
   static const Key backgroundKey = Key('slideshow_background');
   static const Key gestureKey = Key('slideshow_gesture');
+  static const Key zoomKey = Key('slideshow_zoom');
   static const Key deletePreviewKey = Key('slideshow_delete_preview');
   static const Key presetOnlyCheckboxKey = Key('slideshow_preset_only_checkbox');
   static const Key effectMenuButtonKey = Key('slideshow_effect_menu_button');
@@ -91,6 +92,17 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
 
   /// Image paths to display. On deletion, the same position is removed to stay in sync with the controller.
   late final List<String> _paths = List.of(widget.imagePaths);
+
+  /// Zoom and pan applied to the displayed image by pinch gestures.
+  /// Reset on every image switch so the zoom never carries over to another image.
+  final TransformationController _zoomController = TransformationController();
+
+  /// Largest zoom factor a pinch can reach.
+  static const double _maxZoomScale = 5;
+
+  void _resetZoom() {
+    _zoomController.value = Matrix4.identity();
+  }
 
   @override
   void initState() {
@@ -143,6 +155,7 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
         return;
       }
       setState(controller.advance);
+      _resetZoom();
       _scheduleNext();
     });
   }
@@ -177,6 +190,7 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
       _instantSwitchCount++;
       controller.goBack();
     });
+    _resetZoom();
     _scheduleNext();
   }
 
@@ -189,6 +203,7 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
       _instantSwitchCount++;
       controller.advance();
     });
+    _resetZoom();
     _scheduleNext();
   }
 
@@ -251,6 +266,7 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
       controller.removeCurrent();
       _paths.removeAt(index);
     });
+    _resetZoom();
     _scheduleNext();
   }
 
@@ -283,6 +299,7 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _zoomController.dispose();
     widget.screenAwakeService.disable();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
@@ -310,7 +327,14 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
                   : Color(settings.backgroundColorValue),
               child: controller == null
                   ? const SizedBox.shrink()
-                  : _buildImage(controller, settings),
+                  // Pinch to zoom in on the displayed image, then drag to pan
+                  : InteractiveViewer(
+                      key: SlideshowScreen.zoomKey,
+                      transformationController: _zoomController,
+                      minScale: 1,
+                      maxScale: _maxZoomScale,
+                      child: _buildImage(controller, settings),
+                    ),
             ),
             if (_controlsVisible) _buildControls(settings),
           ],

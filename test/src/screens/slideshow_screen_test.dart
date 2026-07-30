@@ -785,6 +785,130 @@ void main() {
     });
   });
 
+  group('SlideshowScreen ズーム', () {
+    // Current zoom scale of the displayed image
+    double zoomScaleOf(WidgetTester tester) {
+      final viewer = tester.widget<InteractiveViewer>(
+        find.byKey(SlideshowScreen.zoomKey),
+      );
+      return viewer.transformationController!.value.getMaxScaleOnAxis();
+    }
+
+    // Pinch outward at the screen center to zoom in
+    Future<void> pinchOut(WidgetTester tester) async {
+      final center = tester.getCenter(find.byKey(SlideshowScreen.zoomKey));
+      final first = await tester.startGesture(center - const Offset(20, 0));
+      final second = await tester.startGesture(center + const Offset(20, 0));
+      await tester.pump();
+      await first.moveBy(const Offset(-80, 0));
+      await second.moveBy(const Offset(80, 0));
+      await tester.pump();
+      await first.up();
+      await second.up();
+      await tester.pump();
+    }
+
+    testWidgets('初期表示は等倍', (tester) async {
+      await pumpSlideshow(tester);
+
+      expect(zoomScaleOf(tester), 1.0);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('ピンチ操作で画像を拡大できる', (tester) async {
+      await pumpSlideshow(tester);
+
+      await pinchOut(tester);
+
+      expect(zoomScaleOf(tester), greaterThan(1.0));
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('自動送りで次の画像に切り替わるとズームがリセットされる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.none,
+        ),
+      );
+      await pinchOut(tester);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+
+      expect(zoomScaleOf(tester), 1.0);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('次へボタンで切り替えるとズームがリセットされる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+      );
+      await pinchOut(tester);
+      await showControls(tester);
+
+      await tester.tap(find.byIcon(Icons.skip_next));
+      await tester.pump();
+
+      expect(zoomScaleOf(tester), 1.0);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('前へボタンで戻るとズームがリセットされる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+      );
+      await showControls(tester);
+      await tester.tap(find.byIcon(Icons.skip_next));
+      await tester.pump();
+      await pinchOut(tester);
+
+      await tester.tap(find.byIcon(Icons.skip_previous));
+      await tester.pump();
+
+      expect(zoomScaleOf(tester), 1.0);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('画像を削除して次の画像になるとズームがリセットされる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        imagePaths: const ['a.jpg', 'b.jpg', 'c.jpg'],
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+      );
+      await pinchOut(tester);
+      await showControls(tester);
+      await tester.tap(find.byIcon(Icons.delete));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('削除'));
+      await tester.pumpAndSettle();
+
+      expect(zoomScaleOf(tester), 1.0);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('ズーム中でもタップで操作ボタンを表示できる', (tester) async {
+      await pumpSlideshow(tester);
+      await pinchOut(tester);
+
+      await showControls(tester);
+
+      expect(find.byIcon(Icons.skip_next), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+  });
+
   group('SlideshowScreen 画像削除', () {
     testWidgets('削除ボタンで確認ダイアログにファイル名が表示される', (tester) async {
       await pumpSlideshow(tester);
