@@ -90,6 +90,10 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
   /// [AnimatedSwitcher] so those switches happen instantly with no effect.
   int _instantSwitchCount = 0;
 
+  /// Whether the switch being animated is a rewind. Slide transitions flow the
+  /// other way while it is set, so going back looks like the reverse of going forward.
+  bool _rewinding = false;
+
   /// Image paths to display. On deletion, the same position is removed to stay in sync with the controller.
   late final List<String> _paths = List.of(widget.imagePaths);
 
@@ -100,13 +104,53 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
   /// Largest zoom factor a pinch can reach.
   static const double _maxZoomScale = 5;
 
+  /// Whether the image is currently zoomed in. While it is, swipes are left to
+  /// the [InteractiveViewer] so the enlarged image can be panned sideways.
+  bool _zoomedIn = false;
+
+  /// Horizontal distance travelled by the ongoing swipe.
+  double _swipeDx = 0;
+
+  /// Horizontal travel that counts as a swipe even without any speed.
+  static const double _swipeDistanceThreshold = 60;
+
+  /// Flick speed (logical pixels per second) that counts as a swipe on its own.
+  static const double _swipeVelocityThreshold = 300;
+
   void _resetZoom() {
     _zoomController.value = Matrix4.identity();
+  }
+
+  void _handleZoomChanged() {
+    final zoomedIn = _zoomController.value.getMaxScaleOnAxis() > 1;
+    if (zoomedIn == _zoomedIn) {
+      return;
+    }
+    setState(() {
+      _zoomedIn = zoomedIn;
+    });
+  }
+
+  /// Switches to the neighboring image when the gesture travelled far or fast
+  /// enough. A swipe to the left advances, a swipe to the right rewinds; on the
+  /// first image there is no history, so rewinding does nothing.
+  void _handleSwipeEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final flicked = velocity.abs() >= _swipeVelocityThreshold;
+    if (!flicked && _swipeDx.abs() < _swipeDistanceThreshold) {
+      return;
+    }
+    if ((flicked ? velocity : _swipeDx) < 0) {
+      _goNext(withEffect: true);
+    } else {
+      _goBack(withEffect: true);
+    }
   }
 
   @override
   void initState() {
     super.initState();
+    _zoomController.addListener(_handleZoomChanged);
     widget.screenAwakeService.enable();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _start();
@@ -154,7 +198,10 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
       if (!mounted) {
         return;
       }
-      setState(controller.advance);
+      setState(() {
+        _rewinding = false;
+        controller.advance();
+      });
       _resetZoom();
       _scheduleNext();
     });
@@ -181,26 +228,36 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
     await widget.settingsRepository.save(settings);
   }
 
-  void _goBack() {
+  /// Rewinds to the previously displayed image. The skip button switches
+  /// instantly; with [withEffect] the configured transition effect plays.
+  void _goBack({bool withEffect = false}) {
     final controller = _controller;
     if (controller == null || !controller.canGoBack) {
       return;
     }
     setState(() {
-      _instantSwitchCount++;
+      if (!withEffect) {
+        _instantSwitchCount++;
+      }
+      _rewinding = true;
       controller.goBack();
     });
     _resetZoom();
     _scheduleNext();
   }
 
-  void _goNext() {
+  /// Advances to the next image. The skip button switches instantly; with
+  /// [withEffect] the configured transition effect plays.
+  void _goNext({bool withEffect = false}) {
     final controller = _controller;
     if (controller == null) {
       return;
     }
     setState(() {
-      _instantSwitchCount++;
+      if (!withEffect) {
+        _instantSwitchCount++;
+      }
+      _rewinding = false;
       controller.advance();
     });
     _resetZoom();
@@ -263,6 +320,7 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
       return;
     }
     setState(() {
+      _rewinding = false;
       controller.removeCurrent();
       _paths.removeAt(index);
     });
@@ -316,6 +374,13 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
         onTap: () => setState(() {
           _controlsVisible = !_controlsVisible;
         }),
+        // Left/right swipes move through the images. While zoomed in the
+        // callbacks are dropped entirely so the drag reaches the
+        // InteractiveViewer and pans the enlarged image instead.
+        onHorizontalDragStart: _zoomedIn ? null : (_) => _swipeDx = 0,
+        onHorizontalDragUpdate:
+            _zoomedIn ? null : (details) => _swipeDx += details.delta.dx,
+        onHorizontalDragEnd: _zoomedIn ? null : _handleSwipeEnd,
         child: Stack(
           fit: .expand,
           children: [
@@ -396,6 +461,9 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
     Animation<double> animation, {
     required bool isIncoming,
   }) {
+    // Rewinding flows the opposite way, so going back undoes the slide that
+    // brought the current image in
+    final flow = _rewinding ? -1.0 : 1.0;
     return switch (effect) {
       TransitionEffect.none => child,
       TransitionEffect.fade => FadeTransition(opacity: animation, child: child),
@@ -403,9 +471,9 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
       // incoming and outgoing sides start off-screen on opposite sides (the outgoing animation plays in reverse,
       // exiting from center toward its start point)
       TransitionEffect.slideLeft =>
-        _buildSlide(child, animation, beginDx: isIncoming ? 1 : -1),
+        _buildSlide(child, animation, beginDx: isIncoming ? flow : -flow),
       TransitionEffect.slideRight =>
-        _buildSlide(child, animation, beginDx: isIncoming ? -1 : 1),
+        _buildSlide(child, animation, beginDx: isIncoming ? -flow : flow),
       TransitionEffect.zoom => FadeTransition(
           opacity: animation,
           child: ScaleTransition(

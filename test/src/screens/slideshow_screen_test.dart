@@ -94,6 +94,38 @@ void main() {
     await tester.pump();
   }
 
+  // Current zoom scale of the displayed image
+  double zoomScaleOf(WidgetTester tester) {
+    final viewer = tester.widget<InteractiveViewer>(
+      find.byKey(SlideshowScreen.zoomKey),
+    );
+    return viewer.transformationController!.value.getMaxScaleOnAxis();
+  }
+
+  // Pinch outward at the screen center to zoom in
+  Future<void> pinchOut(WidgetTester tester) async {
+    final center = tester.getCenter(find.byKey(SlideshowScreen.zoomKey));
+    final first = await tester.startGesture(center - const Offset(20, 0));
+    final second = await tester.startGesture(center + const Offset(20, 0));
+    await tester.pump();
+    await first.moveBy(const Offset(-80, 0));
+    await second.moveBy(const Offset(80, 0));
+    await tester.pump();
+    await first.up();
+    await second.up();
+    await tester.pump();
+  }
+
+  // Swipe horizontally across the screen. dx < 0 swipes left
+  Future<void> swipe(WidgetTester tester, double dx) async {
+    await tester.fling(
+      find.byKey(SlideshowScreen.gestureKey),
+      Offset(dx, 0),
+      1000,
+    );
+    await tester.pump();
+  }
+
   // Dispose the screen to release pending timers
   Future<void> tearDownScreen(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
@@ -723,6 +755,65 @@ void main() {
 
       await tearDownScreen(tester);
     });
+
+    testWidgets('進むスワイプでは自動送りと同じ向きにスライドする', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          transitionEffect: TransitionEffect.slideLeft,
+        ),
+      );
+
+      await swipe(tester, -300);
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(slideOffsetOf(tester, 'b.jpg').dx, greaterThan(0));
+      expect(slideOffsetOf(tester, 'a.jpg').dx, lessThan(0));
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('戻るスワイプではスライドの向きが反転する', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          transitionEffect: TransitionEffect.slideLeft,
+        ),
+      );
+      await swipe(tester, -300);
+      await tester.pump(const Duration(milliseconds: 600));
+
+      await swipe(tester, 300);
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // Rewinding flows the other way: the returning image enters from the left
+      // and the one being left behind exits to the right
+      expect(slideOffsetOf(tester, 'a.jpg').dx, lessThan(0));
+      expect(slideOffsetOf(tester, 'b.jpg').dx, greaterThan(0));
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('戻った後に進むスワイプをすると向きが元に戻る', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          transitionEffect: TransitionEffect.slideLeft,
+        ),
+      );
+      await swipe(tester, -300);
+      await tester.pump(const Duration(milliseconds: 600));
+      await swipe(tester, 300);
+      await tester.pump(const Duration(milliseconds: 600));
+
+      await swipe(tester, -300);
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(slideOffsetOf(tester, 'b.jpg').dx, greaterThan(0));
+      expect(slideOffsetOf(tester, 'a.jpg').dx, lessThan(0));
+
+      await tearDownScreen(tester);
+    });
   });
 
   group('SlideshowScreen 画像の先読み', () {
@@ -785,29 +876,131 @@ void main() {
     });
   });
 
-  group('SlideshowScreen ズーム', () {
-    // Current zoom scale of the displayed image
-    double zoomScaleOf(WidgetTester tester) {
-      final viewer = tester.widget<InteractiveViewer>(
-        find.byKey(SlideshowScreen.zoomKey),
+  group('SlideshowScreen スワイプ', () {
+    testWidgets('左へスワイプすると次の画像に進む', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
       );
-      return viewer.transformationController!.value.getMaxScaleOnAxis();
-    }
 
-    // Pinch outward at the screen center to zoom in
-    Future<void> pinchOut(WidgetTester tester) async {
-      final center = tester.getCenter(find.byKey(SlideshowScreen.zoomKey));
-      final first = await tester.startGesture(center - const Offset(20, 0));
-      final second = await tester.startGesture(center + const Offset(20, 0));
-      await tester.pump();
-      await first.moveBy(const Offset(-80, 0));
-      await second.moveBy(const Offset(80, 0));
-      await tester.pump();
-      await first.up();
-      await second.up();
-      await tester.pump();
-    }
+      await swipe(tester, -300);
 
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('右へスワイプすると前の画像に戻る', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+      );
+      await swipe(tester, -300);
+
+      await swipe(tester, 300);
+
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('最初の画像では右へスワイプしても画像が変わらない', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+      );
+
+      await swipe(tester, 300);
+
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('スワイプでの切り替えには設定のエフェクトが適用される', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.fade),
+      );
+
+      await swipe(tester, -300);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Both the old and new images exist in the tree while fading
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('わずかな横移動では画像が切り替わらない', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+      );
+
+      await tester.drag(
+        find.byKey(SlideshowScreen.gestureKey),
+        const Offset(-30, 0),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('ゆっくり大きく横に動かしても画像が切り替わる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+      );
+
+      await tester.drag(
+        find.byKey(SlideshowScreen.gestureKey),
+        const Offset(-200, 0),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('ズーム中はスワイプで画像が切り替わらない', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+      );
+      await pinchOut(tester);
+
+      await swipe(tester, -300);
+
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('ズームを戻すと再びスワイプで切り替えられる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+      );
+      await pinchOut(tester);
+      await showControls(tester);
+      await tester.tap(find.byIcon(Icons.skip_next));
+      await tester.pump();
+
+      await swipe(tester, -300);
+
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+  });
+
+  group('SlideshowScreen ズーム', () {
     testWidgets('初期表示は等倍', (tester) async {
       await pumpSlideshow(tester);
 
