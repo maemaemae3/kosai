@@ -267,6 +267,23 @@ class HomeScreen extends StatelessWidget {
         : _buildPresetListView(context);
   }
 
+  /// Play button for a preset, shared by both view modes.
+  ///
+  /// The arrow's color is set explicitly: in the list view the button sits in
+  /// a [ListTile] trailing slot, whose [IconTheme] would otherwise repaint it
+  /// in the tile's icon color and leave it dark on the filled background.
+  Widget _buildPlayButton(BuildContext context, SlideshowPreset preset) {
+    return IconButton.filled(
+      key: presetPlayButtonKey(preset.id),
+      icon: Icon(
+        Icons.play_arrow,
+        color: Theme.of(context).colorScheme.onPrimary,
+      ),
+      tooltip: '再生',
+      onPressed: () => _playPreset(context, preset),
+    );
+  }
+
   Widget _buildPresetGrid(BuildContext context) {
     final presets = controller.presets;
     return GridView.builder(
@@ -317,11 +334,7 @@ class HomeScreen extends StatelessWidget {
             Positioned(
               right: 4,
               bottom: 4,
-              child: IconButton.filled(
-                key: presetPlayButtonKey(preset.id),
-                icon: const Icon(Icons.play_arrow),
-                onPressed: () => _playPreset(context, preset),
-              ),
+              child: _buildPlayButton(context, preset),
             ),
           ],
         ),
@@ -341,11 +354,7 @@ class HomeScreen extends StatelessWidget {
           selected: selected,
           title: Text(preset.name, maxLines: 1, overflow: .ellipsis),
           subtitle: Text('${preset.items.length}件'),
-          trailing: IconButton.filled(
-            key: presetPlayButtonKey(preset.id),
-            icon: const Icon(Icons.play_arrow),
-            onPressed: () => _playPreset(context, preset),
-          ),
+          trailing: _buildPlayButton(context, preset),
           onTap: controller.selectionMode
               ? () => controller.toggleSelected(preset.id)
               : () => _openDetail(context, preset),

@@ -217,6 +217,46 @@ void main() {
       expect(find.byType(ListView), findsOneWidget);
       expect(find.byType(GridView), findsNothing);
     });
+
+    // The color the play arrow is actually painted in: its own color when set,
+    // otherwise the surrounding IconTheme's
+    Color playIconColorOf(WidgetTester tester, String id) {
+      final iconFinder = find.descendant(
+        of: find.byKey(HomeScreen.presetPlayButtonKey(id)),
+        matching: find.byIcon(Icons.play_arrow),
+      );
+      final icon = tester.widget<Icon>(iconFinder);
+      return icon.color ?? IconTheme.of(tester.element(iconFinder)).color!;
+    }
+
+    testWidgets('タイル表示の再生ボタンのアイコンは塗りに合う配色になる', (tester) async {
+      await pumpHome(
+        tester,
+        presets: [SlideshowPreset(id: '1', name: '旅行')],
+      );
+
+      final context = tester.element(find.byType(GridView));
+      expect(
+        playIconColorOf(tester, '1'),
+        Theme.of(context).colorScheme.onPrimary,
+      );
+    });
+
+    testWidgets('リスト表示の再生ボタンのアイコンも同じ配色になる', (tester) async {
+      await pumpHome(
+        tester,
+        presets: [SlideshowPreset(id: '1', name: '旅行')],
+      );
+
+      await tester.tap(find.byKey(HomeScreen.viewModeButtonKey));
+      await tester.pumpAndSettle();
+
+      final context = tester.element(find.byType(ListView));
+      expect(
+        playIconColorOf(tester, '1'),
+        Theme.of(context).colorScheme.onPrimary,
+      );
+    });
   });
 
   group('HomeScreen インポート', () {
