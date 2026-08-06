@@ -438,7 +438,27 @@ void main() {
       await tearDownScreen(tester);
     });
 
-    testWidgets('最後の画像の次は先頭に戻る', (tester) async {
+    testWidgets('ループ再生では最後の画像の次は先頭に戻る', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.none,
+          loopPlayback: true,
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('ループがオフのときは最後の画像で止まる', (tester) async {
       await pumpSlideshow(
         tester,
         settings: SlideshowSettings(
@@ -452,7 +472,28 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pump();
 
-      expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('ループがオフのとき最後の画像では次へボタンが無効になる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(
+          intervalSeconds: 5,
+          transitionEffect: TransitionEffect.none,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+
+      await showControls(tester);
+
+      final button = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.skip_next),
+      );
+      expect(button.onPressed, isNull);
 
       await tearDownScreen(tester);
     });
@@ -647,6 +688,7 @@ void main() {
         settings: SlideshowSettings(
           intervalSeconds: 5,
           transitionEffect: TransitionEffect.fade,
+          loopPlayback: true,
         ),
       );
       await showControls(tester);
@@ -1072,7 +1114,10 @@ void main() {
     testWidgets('ズームを戻すと再びスワイプで切り替えられる', (tester) async {
       await pumpSlideshow(
         tester,
-        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+        settings: SlideshowSettings(
+          transitionEffect: TransitionEffect.none,
+          loopPlayback: true,
+        ),
       );
       await pinchOut(tester);
       await showControls(tester);

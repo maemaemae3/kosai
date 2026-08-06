@@ -64,6 +64,12 @@ void main() {
       expect(sut.shuffleOrder, isFalse);
     });
 
+    test('ループ再生は無効', () {
+      final sut = SlideshowSettings();
+
+      expect(sut.loopPlayback, isFalse);
+    });
+
     test('画像キャッシュサイズは500MB', () {
       final sut = SlideshowSettings();
 
@@ -288,6 +294,7 @@ void main() {
         backgroundColorValue: 0xFFFFFFFF,
         imageFit: ImageFit.cover,
         shuffleOrder: true,
+        loopPlayback: true,
         imageCacheMegabytes: 300,
         transitionMillis: 800,
         imageEffect: ImageEffect.monochrome,
@@ -373,6 +380,14 @@ void main() {
       final result = sut.copyWith(shuffleOrder: true);
 
       expect(result.shuffleOrder, isTrue);
+    });
+
+    test('ループ再生を変更できる', () {
+      final sut = SlideshowSettings();
+
+      final result = sut.copyWith(loopPlayback: true);
+
+      expect(result.loopPlayback, isTrue);
     });
 
     test('画像キャッシュサイズを変更できる', () {

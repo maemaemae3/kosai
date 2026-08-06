@@ -45,10 +45,10 @@ void main() {
       expect(sut.currentIndex, 1);
     });
 
-    test('最後の画像の次は先頭に戻る', () {
+    test('ループ再生では最後の画像の次は先頭に戻る', () {
       final sut = SlideshowController(
         imageCount: 3,
-        settings: SlideshowSettings(),
+        settings: SlideshowSettings(loopPlayback: true),
       );
 
       sut.advance();
@@ -187,6 +187,117 @@ void main() {
     });
   });
 
+  group('SlideshowController ループ再生', () {
+    test('途中の画像ではhasNextがtrue', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+
+      expect(sut.hasNext, isTrue);
+    });
+
+    test('ループがオフのとき最後の画像でhasNextがfalseになる', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+
+      sut.advance();
+      sut.advance();
+
+      expect(sut.hasNext, isFalse);
+    });
+
+    test('ループがオフのとき最後の画像からadvanceしても進まない', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+      sut.advance();
+
+      sut.advance();
+
+      expect(sut.currentIndex, 2);
+    });
+
+    test('ループがオンのとき最後の画像でもhasNextはtrue', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(loopPlayback: true),
+      );
+
+      sut.advance();
+      sut.advance();
+
+      expect(sut.hasNext, isTrue);
+    });
+
+    test('ループがオフでも巻き戻した後は再前進できる', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+      sut.advance();
+      sut.goBack();
+
+      expect(sut.hasNext, isTrue);
+    });
+
+    test('ループがオフのとき末尾のnextIndexは現在の画像のまま', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+      sut.advance();
+
+      expect(sut.nextIndex, 2);
+    });
+
+    test('ループがオフのときnextIndexを読んでも再生は再開しない', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+      sut.advance();
+
+      sut.nextIndex;
+
+      expect(sut.hasNext, isFalse);
+    });
+
+    test('ランダム再生でもループがオフなら1サイクルで止まる', () {
+      final sut = SlideshowController(
+        imageCount: 4,
+        settings: SlideshowSettings(shuffleOrder: true),
+        random: Random(42),
+      );
+
+      for (var i = 0; i < 3; i++) {
+        sut.advance();
+      }
+
+      expect(sut.hasNext, isFalse);
+    });
+
+    test('ループがオフのとき最後の画像を削除すると直前の画像に戻る', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+      );
+      sut.advance();
+      sut.advance();
+
+      sut.removeCurrent();
+
+      expect(sut.currentIndex, 1);
+    });
+  });
+
   group('SlideshowController ランダム再生順', () {
     test('並び順とは異なる順序で再生される', () {
       // Play 10 images with several seeds and confirm the order is not
@@ -229,7 +340,7 @@ void main() {
     test('2サイクル目も重複なくすべての画像が表示される', () {
       final sut = SlideshowController(
         imageCount: 5,
-        settings: SlideshowSettings(shuffleOrder: true),
+        settings: SlideshowSettings(shuffleOrder: true, loopPlayback: true),
         random: Random(42),
       );
       for (var i = 0; i < 4; i++) {
@@ -247,7 +358,7 @@ void main() {
     test('サイクルの境目で同じ画像が連続しない', () {
       final sut = SlideshowController(
         imageCount: 3,
-        settings: SlideshowSettings(shuffleOrder: true),
+        settings: SlideshowSettings(shuffleOrder: true, loopPlayback: true),
         random: Random(7),
       );
 
@@ -395,10 +506,10 @@ void main() {
       expect(sut.nextIndex, 1);
     });
 
-    test('末尾のnextIndexは先頭に戻る', () {
+    test('ループ再生では末尾のnextIndexは先頭に戻る', () {
       final sut = SlideshowController(
         imageCount: 3,
-        settings: SlideshowSettings(),
+        settings: SlideshowSettings(loopPlayback: true),
       );
       sut.advance();
       sut.advance();

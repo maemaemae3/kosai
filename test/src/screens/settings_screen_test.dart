@@ -316,6 +316,30 @@ void main() {
       expect(saved.shuffleOrder, isTrue);
     });
 
+    testWidgets('ループ再生の切替が保存される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+      await openAdvanced(tester);
+
+      await tester.ensureVisible(find.byKey(SettingsScreen.loopSwitchKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(SettingsScreen.loopSwitchKey));
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      expect(saved.loopPlayback, isTrue);
+    });
+
+    testWidgets('ループ再生の初期状態はオフ', (tester) async {
+      await pumpScreen(tester, SettingsRepository(InMemoryKeyValueStore()));
+      await openAdvanced(tester);
+
+      final tile = tester.widget<SwitchListTile>(
+        find.byKey(SettingsScreen.loopSwitchKey),
+      );
+      expect(tile.value, isFalse);
+    });
+
     testWidgets('背景色の変更が保存される', (tester) async {
       final repository = SettingsRepository(InMemoryKeyValueStore());
       await pumpScreen(tester, repository);

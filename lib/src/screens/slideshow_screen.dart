@@ -215,7 +215,9 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
     final controller = _controller;
     _precacheNeighbors();
     _timer?.cancel();
-    if (controller == null || _paused || _paths.length < 2) {
+    // Without looping, playback stops for good on the last image
+    if (controller == null || _paused || _paths.length < 2 ||
+        !controller.hasNext) {
       return;
     }
     _timer = Timer(controller.nextInterval(), () {
@@ -567,7 +569,8 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
                   IconButton.filledTonal(
                     icon: const Icon(Icons.skip_next),
                     tooltip: '次の画像',
-                    onPressed: controller == null ? null : _goNext,
+                    onPressed:
+                        (controller?.hasNext ?? false) ? _goNext : null,
                   ),
                   _buildEffectMenu(settings, enabled: controller != null),
                   IconButton.filledTonal(

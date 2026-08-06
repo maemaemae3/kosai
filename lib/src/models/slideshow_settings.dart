@@ -76,6 +76,7 @@ class SlideshowSettings {
     this.backgroundColorValue = systemBackgroundColorValue,
     this.imageFit = ImageFit.contain,
     this.shuffleOrder = false,
+    this.loopPlayback = false,
     this.imageCacheMegabytes = 500,
     this.transitionMillis = 500,
     this.imageEffect = ImageEffect.none,
@@ -128,6 +129,7 @@ class SlideshowSettings {
             ImageFit.values.asNameMap()[map['imageFit'] as String? ?? ''] ??
                 ImageFit.contain,
         shuffleOrder: map['shuffleOrder'] as bool? ?? false,
+        loopPlayback: map['loopPlayback'] as bool? ?? false,
         imageCacheMegabytes: _readInt(map, 'imageCacheMegabytes', 500),
         transitionMillis: _readInt(map, 'transitionMillis', 500),
         imageEffect:
@@ -190,6 +192,10 @@ class SlideshowSettings {
   /// Whether the playback order is shuffled.
   final bool shuffleOrder;
 
+  /// Whether playback returns to the first image after the last one.
+  /// When off, the slideshow stops on the last image.
+  final bool loopPlayback;
+
   /// Upper limit of the image cache (MB). Affects how many pre-cached images are retained.
   final int imageCacheMegabytes;
 
@@ -228,6 +234,7 @@ class SlideshowSettings {
         'backgroundColor': backgroundColorValue,
         'imageFit': imageFit.name,
         'shuffleOrder': shuffleOrder,
+        'loopPlayback': loopPlayback,
         'imageCacheMegabytes': imageCacheMegabytes,
         'transitionMillis': transitionMillis,
         'imageEffect': imageEffect.name,
@@ -244,6 +251,7 @@ class SlideshowSettings {
     int? backgroundColorValue,
     ImageFit? imageFit,
     bool? shuffleOrder,
+    bool? loopPlayback,
     int? imageCacheMegabytes,
     int? transitionMillis,
     ImageEffect? imageEffect,
@@ -258,6 +266,7 @@ class SlideshowSettings {
       backgroundColorValue: backgroundColorValue ?? this.backgroundColorValue,
       imageFit: imageFit ?? this.imageFit,
       shuffleOrder: shuffleOrder ?? this.shuffleOrder,
+      loopPlayback: loopPlayback ?? this.loopPlayback,
       imageCacheMegabytes: imageCacheMegabytes ?? this.imageCacheMegabytes,
       transitionMillis: transitionMillis ?? this.transitionMillis,
       imageEffect: imageEffect ?? this.imageEffect,
@@ -300,6 +309,7 @@ class SlideshowSettings {
       other.backgroundColorValue == backgroundColorValue &&
       other.imageFit == imageFit &&
       other.shuffleOrder == shuffleOrder &&
+      other.loopPlayback == loopPlayback &&
       other.imageCacheMegabytes == imageCacheMegabytes &&
       other.transitionMillis == transitionMillis &&
       other.imageEffect == imageEffect;
@@ -315,6 +325,7 @@ class SlideshowSettings {
         backgroundColorValue,
         imageFit,
         shuffleOrder,
+        loopPlayback,
         imageCacheMegabytes,
         transitionMillis,
         imageEffect,

@@ -82,6 +82,14 @@ class SlideshowController {
   /// Whether there is history to rewind to.
   bool get canGoBack => _cursor > 0;
 
+  /// Whether another image can be shown. Always true while looping; with
+  /// [SlideshowSettings.loopPlayback] off it turns false on the last image
+  /// of the cycle, which stops playback there.
+  bool get hasNext =>
+      _settings.loopPlayback ||
+      _cursor < _history.length - 1 ||
+      _upcoming.isNotEmpty;
+
   /// Index of the previously displayed image, or null without history.
   ///
   /// Used for image pre-caching.
@@ -91,7 +99,13 @@ class SlideshowController {
   ///
   /// Used for image pre-caching. When needed, the next cycle is fixed at this
   /// point, so reading it early does not change the playback order.
+  ///
+  /// Returns [currentIndex] once playback has stopped on the last image
+  /// (see [hasNext]), so that merely reading it cannot restart the show.
   int get nextIndex {
+    if (!hasNext) {
+      return currentIndex;
+    }
     if (_cursor < _history.length - 1) {
       return _history[_cursor + 1];
     }
@@ -117,7 +131,12 @@ class SlideshowController {
   /// While rewound, this re-advances through the history. At the tip of the history it
   /// creating the next cycle once the current one is exhausted. When shuffled,
   /// so the same image is not shown twice in a row across the cycle boundary.
+  ///
+  /// Stays on the current image once [hasNext] is false (looping off).
   int advance() {
+    if (!hasNext) {
+      return currentIndex;
+    }
     if (_cursor < _history.length - 1) {
       _cursor++;
       return currentIndex;
@@ -162,6 +181,12 @@ class SlideshowController {
       return;
     }
     if (_cursor >= _history.length) {
+      // Deleting the image playback stopped on: without looping there is no
+      // next cycle to pull from, so fall back to the one shown before it.
+      if (!_settings.loopPlayback && _upcoming.isEmpty && _history.isNotEmpty) {
+        _cursor = _history.length - 1;
+        return;
+      }
       if (_upcoming.isEmpty) {
         _upcoming = _newCycle(
           previous: _history.isEmpty ? null : _history.last,

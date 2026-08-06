@@ -45,6 +45,7 @@ class SettingsScreen extends StatefulWidget {
   static const Key fullscreenSwitchKey = Key('settings_fullscreen_switch');
   static const Key transitionDropdownKey = Key('settings_transition_dropdown');
   static const Key shuffleSwitchKey = Key('settings_shuffle_switch');
+  static const Key loopSwitchKey = Key('settings_loop_switch');
   static const Key addColorButtonKey = Key('settings_add_color_button');
   static const Key colorPickerApplyKey = Key('settings_color_picker_apply');
   static const Key themeModeSelectorKey = Key('settings_theme_mode_selector');
@@ -258,6 +259,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _buildLoopSection(SlideshowSettings settings) {
+    return SwitchListTile(
+      key: SettingsScreen.loopSwitchKey,
+      title: const Text('繰り返し再生する'),
+      subtitle: const Text('オフのときは最後の画像で停止します'),
+      value: settings.loopPlayback,
+      onChanged: (value) => _update(settings.copyWith(loopPlayback: value)),
+    );
+  }
+
   Widget _buildTransitionSection(SlideshowSettings settings) {
     return ListTile(
       title: const Text('遷移エフェクト'),
@@ -437,6 +448,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       collapsedShape: const Border(),
       children: [
         ..._buildRandomIntervalGroup(settings),
+        _buildLoopSection(settings),
         _buildFitSection(settings),
         _buildThemeSection(),
         _buildBackgroundColorSection(settings),
