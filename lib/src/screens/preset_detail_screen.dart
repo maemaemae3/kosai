@@ -206,7 +206,22 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
     );
   }
 
-  Future<void> _startSlideshow() async {
+  /// Tap handler for an item tile: toggles the selection while in selection
+  /// mode, otherwise starts the slideshow from the tapped image. Directories
+  /// are not playable on their own, so they stay inert.
+  VoidCallback? _tileTapHandler(PresetItem item) {
+    if (_controller.selectionMode) {
+      return () => _controller.toggleSelected(item);
+    }
+    if (item.type == PresetItemType.image) {
+      return () => _startSlideshow(from: item);
+    }
+    return null;
+  }
+
+  /// Starts the slideshow over the preset's resolved images. With [from] set,
+  /// playback starts at that image's position in the resolved list.
+  Future<void> _startSlideshow({PresetItem? from}) async {
     final images = await _controller.resolveImages();
     if (!mounted) {
       return;
@@ -217,10 +232,14 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
       );
       return;
     }
+    // An image reachable only through a directory that has since lost it is
+    // not in the resolved list; falling back to the first image still plays.
+    final initialIndex = from == null ? 0 : images.indexOf(from.path);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SlideshowScreen(
           imagePaths: images,
+          initialIndex: initialIndex < 0 ? 0 : initialIndex,
           settingsRepository: widget.settingsRepository,
           themeController: widget.themeController,
           screenAwakeService: widget.screenAwakeService,
@@ -350,9 +369,7 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
           trailing: selected
               ? const Icon(Icons.check_circle, color: Colors.lightGreen)
               : null,
-          onTap: _controller.selectionMode
-              ? () => _controller.toggleSelected(item)
-              : null,
+          onTap: _tileTapHandler(item),
           onLongPress: () => _controller.startSelection(item),
         );
       },
@@ -377,9 +394,7 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
     final selected = _controller.selectedItems.contains(item);
     return GestureDetector(
       key: PresetDetailScreen.itemTileKey(item),
-      onTap: _controller.selectionMode
-          ? () => _controller.toggleSelected(item)
-          : null,
+      onTap: _tileTapHandler(item),
       onLongPress: () => _controller.startSelection(item),
       child: Stack(
         fit: .expand,

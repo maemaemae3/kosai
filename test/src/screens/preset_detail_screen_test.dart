@@ -348,6 +348,159 @@ void main() {
       expect(find.byType(SlideshowScreen), findsNothing);
     });
 
+    testWidgets('画像をタップするとその画像からスライドショーが始まる', (tester) async {
+      await pumpDetail(
+        tester,
+        preset: SlideshowPreset(
+          id: '1',
+          name: '旅行',
+          items: [
+            PresetItem(type: PresetItemType.image, path: '/img/a.jpg'),
+            PresetItem(type: PresetItemType.image, path: '/img/b.jpg'),
+            PresetItem(type: PresetItemType.image, path: '/img/c.jpg'),
+          ],
+        ),
+      );
+
+      await tester.tap(
+        find.byKey(
+          PresetDetailScreen.itemTileKey(
+            PresetItem(type: PresetItemType.image, path: '/img/c.jpg'),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(SlideshowScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('/img/c.jpg')), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    testWidgets('リスト表示でも画像をタップするとその画像から始まる', (tester) async {
+      await pumpDetail(
+        tester,
+        preset: SlideshowPreset(
+          id: '1',
+          name: '旅行',
+          items: [
+            PresetItem(type: PresetItemType.image, path: '/img/a.jpg'),
+            PresetItem(type: PresetItemType.image, path: '/img/b.jpg'),
+          ],
+        ),
+      );
+      await tester.tap(find.byKey(PresetDetailScreen.viewModeButtonKey));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(
+          PresetDetailScreen.itemTileKey(
+            PresetItem(type: PresetItemType.image, path: '/img/b.jpg'),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byKey(const ValueKey('/img/b.jpg')), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    testWidgets('ディレクトリ内の画像も展開後の位置から始まる', (tester) async {
+      await pumpDetail(
+        tester,
+        preset: SlideshowPreset(
+          id: '1',
+          name: '旅行',
+          items: [
+            PresetItem(type: PresetItemType.directory, path: '/photos'),
+            PresetItem(type: PresetItemType.image, path: '/img/z.jpg'),
+          ],
+        ),
+        imagesByPath: const {
+          '/photos': ['/photos/a.jpg', '/photos/b.jpg'],
+        },
+      );
+
+      await tester.tap(
+        find.byKey(
+          PresetDetailScreen.itemTileKey(
+            PresetItem(type: PresetItemType.image, path: '/img/z.jpg'),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byKey(const ValueKey('/img/z.jpg')), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    testWidgets('選択モード中は画像をタップしてもスライドショーは始まらない', (tester) async {
+      await pumpDetail(
+        tester,
+        preset: SlideshowPreset(
+          id: '1',
+          name: '旅行',
+          items: [
+            PresetItem(type: PresetItemType.image, path: '/img/a.jpg'),
+            PresetItem(type: PresetItemType.image, path: '/img/b.jpg'),
+          ],
+        ),
+      );
+      await tester.longPress(
+        find.byKey(
+          PresetDetailScreen.itemTileKey(
+            PresetItem(type: PresetItemType.image, path: '/img/a.jpg'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(
+          PresetDetailScreen.itemTileKey(
+            PresetItem(type: PresetItemType.image, path: '/img/b.jpg'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SlideshowScreen), findsNothing);
+      expect(find.text('2件選択'), findsOneWidget);
+    });
+
+    testWidgets('ディレクトリ項目をタップしてもスライドショーは始まらない', (tester) async {
+      await pumpDetail(
+        tester,
+        preset: SlideshowPreset(
+          id: '1',
+          name: '旅行',
+          items: [PresetItem(type: PresetItemType.directory, path: '/photos')],
+        ),
+        imagesByPath: const {
+          '/photos': ['/photos/a.jpg'],
+        },
+      );
+
+      await tester.tap(
+        find.byKey(
+          PresetDetailScreen.itemTileKey(
+            PresetItem(type: PresetItemType.directory, path: '/photos'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SlideshowScreen), findsNothing);
+    });
+
     testWidgets('スライドショー中に画像を削除すると詳細画面に戻ったときに一覧へ反映される', (tester) async {
       final presetsRepository = PresetsRepository(InMemoryKeyValueStore());
       final preset = SlideshowPreset(

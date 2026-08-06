@@ -77,6 +77,116 @@ void main() {
     });
   });
 
+  group('SlideshowController 開始位置の指定', () {
+    test('initialIndexで指定した画像から始まる', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+        initialIndex: 2,
+      );
+
+      expect(sut.currentIndex, 2);
+    });
+
+    test('指定位置の次の画像へ進む', () {
+      final sut = SlideshowController(
+        imageCount: 4,
+        settings: SlideshowSettings(),
+        initialIndex: 1,
+      );
+
+      sut.advance();
+
+      expect(sut.currentIndex, 2);
+    });
+
+    test('末尾から始めると次は先頭に戻る', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+        initialIndex: 2,
+      );
+
+      sut.advance();
+
+      expect(sut.currentIndex, 0);
+    });
+
+    test('1サイクルですべての画像が1回ずつ表示される', () {
+      final sut = SlideshowController(
+        imageCount: 4,
+        settings: SlideshowSettings(),
+        initialIndex: 2,
+      );
+
+      final shown = [sut.currentIndex];
+      for (var i = 0; i < 3; i++) {
+        shown.add(sut.advance());
+      }
+
+      expect(shown, [2, 3, 0, 1]);
+    });
+
+    test('ランダム再生でも指定した画像から始まる', () {
+      final sut = SlideshowController(
+        imageCount: 5,
+        settings: SlideshowSettings(shuffleOrder: true),
+        initialIndex: 3,
+        random: Random(42),
+      );
+
+      expect(sut.currentIndex, 3);
+    });
+
+    test('ランダム再生でも1サイクルですべての画像が1回ずつ表示される', () {
+      final sut = SlideshowController(
+        imageCount: 5,
+        settings: SlideshowSettings(shuffleOrder: true),
+        initialIndex: 3,
+        random: Random(42),
+      );
+
+      final shown = <int>{sut.currentIndex};
+      for (var i = 0; i < 4; i++) {
+        shown.add(sut.advance());
+      }
+
+      expect(shown, {0, 1, 2, 3, 4});
+    });
+
+    test('開始直後は巻き戻せない', () {
+      final sut = SlideshowController(
+        imageCount: 3,
+        settings: SlideshowSettings(),
+        initialIndex: 2,
+      );
+
+      expect(sut.canGoBack, isFalse);
+    });
+
+    test('画像枚数以上のinitialIndexではRangeError', () {
+      expect(
+        () => SlideshowController(
+          imageCount: 3,
+          settings: SlideshowSettings(),
+          initialIndex: 3,
+        ),
+        throwsRangeError,
+      );
+    });
+
+    test('負のinitialIndexではRangeError', () {
+      expect(
+        () => SlideshowController(
+          imageCount: 3,
+          settings: SlideshowSettings(),
+          initialIndex: -1,
+        ),
+        throwsRangeError,
+      );
+    });
+  });
+
   group('SlideshowController ランダム再生順', () {
     test('並び順とは異なる順序で再生される', () {
       // Play 10 images with several seeds and confirm the order is not

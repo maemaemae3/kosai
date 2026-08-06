@@ -14,6 +14,7 @@ class SlideshowController {
   SlideshowController({
     required this._imageCount,
     required this._settings,
+    int initialIndex = 0,
     Random? random,
   }) : _random = random ?? Random() {
     if (_imageCount < 1) {
@@ -23,8 +24,19 @@ class SlideshowController {
         'must be at least 1',
       );
     }
-    _upcoming = _newCycle();
-    _history.add(_upcoming.removeAt(0));
+    if (initialIndex < 0 || initialIndex >= _imageCount) {
+      throw RangeError.range(initialIndex, 0, _imageCount - 1, 'initialIndex');
+    }
+    _upcoming = _newCycle()..remove(initialIndex);
+    if (!_settings.shuffleOrder) {
+      // Rotate so sequential playback continues forward from the initial
+      // image and wraps around, instead of restarting at the first image.
+      _upcoming = [
+        ..._upcoming.sublist(initialIndex),
+        ..._upcoming.sublist(0, initialIndex),
+      ];
+    }
+    _history.add(initialIndex);
   }
 
   int _imageCount;

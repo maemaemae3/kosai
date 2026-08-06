@@ -55,6 +55,7 @@ void main() {
   Future<SpyScreenAwakeService> pumpSlideshow(
     WidgetTester tester, {
     List<String> imagePaths = const ['a.jpg', 'b.jpg'],
+    int initialIndex = 0,
     SlideshowSettings? settings,
     SpyImageFileService? imageFileService,
     List<String>? precachedPaths,
@@ -71,6 +72,7 @@ void main() {
       MaterialApp(
         home: SlideshowScreen(
           imagePaths: imagePaths,
+          initialIndex: initialIndex,
           settingsRepository: repository,
           themeController: ThemeController(repository),
           screenAwakeService: screenAwake,
@@ -167,6 +169,50 @@ void main() {
       final background = tester.widget<ColoredBox>(backgroundFinder);
       final context = tester.element(backgroundFinder);
       expect(background.color, Theme.of(context).colorScheme.surface);
+
+      await tearDownScreen(tester);
+    });
+  });
+
+  group('SlideshowScreen 開始位置', () {
+    testWidgets('initialIndexで指定した画像が最初に表示される', (tester) async {
+      await pumpSlideshow(
+        tester,
+        imagePaths: const ['a.jpg', 'b.jpg', 'c.jpg'],
+        initialIndex: 2,
+      );
+
+      expect(find.byKey(const ValueKey('c.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('指定した画像の次から順に再生される', (tester) async {
+      await pumpSlideshow(
+        tester,
+        imagePaths: const ['a.jpg', 'b.jpg', 'c.jpg'],
+        initialIndex: 1,
+        settings: SlideshowSettings(
+          intervalSeconds: 3,
+          transitionEffect: TransitionEffect.none,
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 3));
+
+      expect(find.byKey(const ValueKey('c.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('画像枚数を超えるinitialIndexでも末尾の画像を表示する', (tester) async {
+      await pumpSlideshow(
+        tester,
+        imagePaths: const ['a.jpg', 'b.jpg'],
+        initialIndex: 5,
+      );
+
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
 
       await tearDownScreen(tester);
     });

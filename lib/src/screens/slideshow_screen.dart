@@ -33,6 +33,7 @@ class SlideshowScreen extends StatefulWidget {
   const SlideshowScreen({
     super.key,
     required this.imagePaths,
+    this.initialIndex = 0,
     required this.settingsRepository,
     required this.themeController,
     this.screenAwakeService = const WakelockScreenAwakeService(),
@@ -63,6 +64,11 @@ class SlideshowScreen extends StatefulWidget {
       Key('slideshow_effect_option_${effect.name}');
 
   final List<String> imagePaths;
+
+  /// Position in [imagePaths] to show first. Playback continues from there.
+  /// Out-of-range values are clamped to the closest valid position.
+  final int initialIndex;
+
   final SettingsRepository settingsRepository;
   final ThemeController themeController;
   final ScreenAwakeService screenAwakeService;
@@ -185,6 +191,7 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
       _controller = SlideshowController(
         imageCount: _paths.length,
         settings: settings,
+        initialIndex: widget.initialIndex.clamp(0, _paths.length - 1),
       );
     });
     _scheduleNext();
