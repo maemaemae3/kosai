@@ -23,6 +23,24 @@ flutter test test/foo_test.dart        # run a single test file
 flutter test --plain-name "テスト名"    # run tests matching a name
 ```
 
+## Versioning
+
+The version lives in three places: `pubspec.yaml` (with the build number), `lib/src/models/app_version.dart` (the constant shown at the bottom of the settings screen), and `CHANGELOG.md`. Do not edit them by hand — run the script, which updates all three at once and raises the build number:
+
+```
+dart run tool/bump_version.dart <major|minor|patch> "<change>" ["<change>" ...]
+```
+
+Run it on your own judgment, without being asked, once the finished work adds up to something a user would notice — after a user-visible feature, or after a handful of fixes. Bump after the feature's own commit(s) and commit the bump separately (`chore: Release vX.Y.Z`). Choose the level:
+
+- `major` — breaking change to saved data or to how the app is used
+- `minor` — new user-visible feature
+- `patch` — bug fixes, or changes users don't see
+
+Each `<change>` is one short English line, written the way a release note reads.
+
+`test/src/models/app_version_test.dart` fails when the three files disagree, so `flutter test` catches a hand-edited or half-applied bump.
+
 ## Testing / TDD
 
 This project follows t.wada-style TDD via the `tdd-wada-style` skill (`.claude/skills/tdd/`) — it auto-applies when implementing features, fixing bugs, or refactoring. Key conventions from it:
