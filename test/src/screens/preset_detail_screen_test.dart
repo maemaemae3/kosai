@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kosai/src/controllers/theme_controller.dart';
 import 'package:kosai/src/models/slideshow_preset.dart';
 import 'package:kosai/src/screens/preset_detail_screen.dart';
+import 'package:kosai/src/screens/settings_screen.dart';
 import 'package:kosai/src/screens/slideshow_screen.dart';
 import 'package:kosai/src/services/preset_image_resolver.dart';
 import 'package:kosai/src/services/presets_repository.dart';
@@ -302,6 +303,17 @@ void main() {
 
       expect(copyService.callCount, 0);
       expect(find.byType(SnackBar), findsOneWidget);
+    });
+  });
+
+  group('PresetDetailScreen 設定への導線', () {
+    testWidgets('設定アイコンで設定画面に遷移する', (tester) async {
+      await pumpDetail(tester);
+
+      await tester.tap(find.byKey(PresetDetailScreen.settingsButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SettingsScreen), findsOneWidget);
     });
   });
 

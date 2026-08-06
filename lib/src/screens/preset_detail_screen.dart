@@ -16,6 +16,7 @@ import '../services/preset_transfer_service.dart';
 import '../services/presets_repository.dart';
 import '../services/screen_awake_service.dart';
 import '../services/settings_repository.dart';
+import 'settings_screen.dart';
 import 'slideshow_screen.dart';
 
 /// Screen for managing a single preset's directories and images.
@@ -58,6 +59,7 @@ class PresetDetailScreen extends StatefulWidget {
   static const Key removeSelectedConfirmKey =
       Key('preset_detail_remove_selected_confirm');
   static const Key viewModeButtonKey = Key('preset_detail_view_mode_button');
+  static const Key settingsButtonKey = Key('preset_detail_settings_button');
   static const Key startButtonKey = Key('preset_detail_start_button');
 
   /// Key for the tile of a single item, so tests can find/interact with it.
@@ -206,6 +208,17 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
     );
   }
 
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          repository: widget.settingsRepository,
+          themeController: widget.themeController,
+        ),
+      ),
+    );
+  }
+
   /// Tap handler for an item tile: toggles the selection while in selection
   /// mode, otherwise starts the slideshow from the tapped image. Directories
   /// are not playable on their own, so they stay inert.
@@ -309,6 +322,12 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
                     icon: const Icon(Icons.ios_share),
                     tooltip: 'エクスポート',
                     onPressed: _export,
+                  ),
+                  IconButton(
+                    key: PresetDetailScreen.settingsButtonKey,
+                    icon: const Icon(Icons.settings),
+                    tooltip: '設定',
+                    onPressed: _openSettings,
                   ),
                 ],
               ),
