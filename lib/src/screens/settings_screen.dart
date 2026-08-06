@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../controllers/theme_controller.dart';
 import '../models/app_theme_mode.dart';
+import '../models/app_version.dart';
 import '../models/custom_color_palette.dart';
 import '../models/interval_input.dart';
 import '../models/slideshow_settings.dart';
@@ -53,6 +54,7 @@ class SettingsScreen extends StatefulWidget {
   static const Key transitionMillisSliderKey =
       Key('settings_transition_millis_slider');
   static const Key easingDropdownKey = Key('settings_easing_dropdown');
+  static const Key versionTextKey = Key('settings_version_text');
 
   final SettingsRepository repository;
   final ThemeController themeController;
@@ -106,8 +108,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildTransitionSection(settings),
                 const Divider(),
                 _buildAdvancedSection(settings),
+                const Divider(),
+                _buildVersionSection(),
               ],
             ),
+    );
+  }
+
+  /// App version, shown quietly at the very bottom of the list.
+  Widget _buildVersionSection() {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Center(
+        child: Text(
+          appVersionLabel,
+          key: SettingsScreen.versionTextKey,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
     );
   }
 

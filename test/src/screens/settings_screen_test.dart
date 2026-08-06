@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kosai/src/controllers/theme_controller.dart';
 import 'package:kosai/src/models/app_theme_mode.dart';
+import 'package:kosai/src/models/app_version.dart';
 import 'package:kosai/src/models/slideshow_settings.dart';
 import 'package:kosai/src/screens/settings_screen.dart';
 import 'package:kosai/src/services/settings_repository.dart';
@@ -705,6 +706,30 @@ void main() {
       final saved = await repository.load();
       expect(palette.colors, hasLength(1));
       expect(saved.backgroundColorValue, palette.colors.single);
+    });
+  });
+
+  group('SettingsScreen バージョン情報', () {
+    testWidgets('バージョンが表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+
+      await pumpScreen(tester, repository);
+
+      expect(find.byKey(SettingsScreen.versionTextKey), findsOneWidget);
+      expect(find.text(appVersionLabel), findsOneWidget);
+    });
+
+    testWidgets('バージョンは高度な設定より下に表示される', (tester) async {
+      final repository = SettingsRepository(InMemoryKeyValueStore());
+      await pumpScreen(tester, repository);
+
+      await tester.ensureVisible(find.byKey(SettingsScreen.versionTextKey));
+      await tester.pumpAndSettle();
+
+      final versionTop =
+          tester.getTopLeft(find.byKey(SettingsScreen.versionTextKey)).dy;
+      final advancedTop = tester.getTopLeft(find.text('高度な設定')).dy;
+      expect(versionTop, greaterThan(advancedTop));
     });
   });
 
