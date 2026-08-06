@@ -104,38 +104,56 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
   /// Largest zoom factor a pinch can reach.
   static const double _maxZoomScale = 5;
 
-  /// Whether the image is currently zoomed in. While it is, swipes are left to
-  /// the [InteractiveViewer] so the enlarged image can be panned sideways.
-  bool _zoomedIn = false;
+  /// Scale above which the image counts as zoomed in. A pinch that barely moves
+  /// must not be treated as a zoom, or swiping would silently stop working.
+  static const double _zoomedInThreshold = 1.01;
 
-  /// Horizontal distance travelled by the ongoing swipe.
+  /// Whether the image is currently zoomed in. While it is, a drag pans the
+  /// enlarged image instead of switching images.
+  bool get _isZoomedIn =>
+      _zoomController.value.getMaxScaleOnAxis() > _zoomedInThreshold;
+
+  /// Horizontal distance reported by the ongoing gesture.
   double _swipeDx = 0;
 
+  /// Largest number of fingers seen during the ongoing gesture. Anything with
+  /// more than one finger is a pinch, never a swipe.
+  int _swipeFingers = 0;
+
   /// Horizontal travel that counts as a swipe even without any speed.
-  static const double _swipeDistanceThreshold = 60;
+  static const double _swipeDistanceThreshold = 30;
 
   /// Flick speed (logical pixels per second) that counts as a swipe on its own.
-  static const double _swipeVelocityThreshold = 300;
+  static const double _swipeVelocityThreshold = 200;
 
   void _resetZoom() {
     _zoomController.value = Matrix4.identity();
   }
 
-  void _handleZoomChanged() {
-    final zoomedIn = _zoomController.value.getMaxScaleOnAxis() > 1;
-    if (zoomedIn == _zoomedIn) {
-      return;
+  void _handleInteractionStart(ScaleStartDetails details) {
+    _swipeDx = 0;
+    _swipeFingers = details.pointerCount;
+  }
+
+  void _handleInteractionUpdate(ScaleUpdateDetails details) {
+    if (details.pointerCount > _swipeFingers) {
+      _swipeFingers = details.pointerCount;
     }
-    setState(() {
-      _zoomedIn = zoomedIn;
-    });
+    _swipeDx += details.focalPointDelta.dx;
   }
 
   /// Switches to the neighboring image when the gesture travelled far or fast
   /// enough. A swipe to the left advances, a swipe to the right rewinds; on the
   /// first image there is no history, so rewinding does nothing.
-  void _handleSwipeEnd(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0;
+  ///
+  /// Reads the gesture from the [InteractiveViewer] rather than from a
+  /// [GestureDetector] of its own: a second horizontal recognizer would fight
+  /// the pinch for the same fingers and win, breaking zoom.
+  void _handleInteractionEnd(ScaleEndDetails details) {
+    if (_swipeFingers > 1 || _isZoomedIn) {
+      return;
+    }
+    final velocity = details.velocity.pixelsPerSecond.dx;
     final flicked = velocity.abs() >= _swipeVelocityThreshold;
     if (!flicked && _swipeDx.abs() < _swipeDistanceThreshold) {
       return;
@@ -150,7 +168,6 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
   @override
   void initState() {
     super.initState();
-    _zoomController.addListener(_handleZoomChanged);
     widget.screenAwakeService.enable();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _start();
@@ -374,13 +391,6 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
         onTap: () => setState(() {
           _controlsVisible = !_controlsVisible;
         }),
-        // Left/right swipes move through the images. While zoomed in the
-        // callbacks are dropped entirely so the drag reaches the
-        // InteractiveViewer and pans the enlarged image instead.
-        onHorizontalDragStart: _zoomedIn ? null : (_) => _swipeDx = 0,
-        onHorizontalDragUpdate:
-            _zoomedIn ? null : (details) => _swipeDx += details.delta.dx,
-        onHorizontalDragEnd: _zoomedIn ? null : _handleSwipeEnd,
         child: Stack(
           fit: .expand,
           children: [
@@ -392,12 +402,17 @@ class _SlideshowScreenState extends State<SlideshowScreen> {
                   : Color(settings.backgroundColorValue),
               child: controller == null
                   ? const SizedBox.shrink()
-                  // Pinch to zoom in on the displayed image, then drag to pan
+                  // Pinch to zoom in on the displayed image, then drag to pan.
+                  // Left/right swipes are read from the same gesture so that
+                  // nothing competes with the pinch for the fingers.
                   : InteractiveViewer(
                       key: SlideshowScreen.zoomKey,
                       transformationController: _zoomController,
                       minScale: 1,
                       maxScale: _maxZoomScale,
+                      onInteractionStart: _handleInteractionStart,
+                      onInteractionUpdate: _handleInteractionUpdate,
+                      onInteractionEnd: _handleInteractionEnd,
                       child: _buildImage(controller, settings),
                     ),
             ),

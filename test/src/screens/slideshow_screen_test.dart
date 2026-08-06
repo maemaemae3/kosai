@@ -967,6 +967,27 @@ void main() {
       await tearDownScreen(tester);
     });
 
+    testWidgets('遷移アニメーション中でも続けてスワイプできる', (tester) async {
+      await pumpSlideshow(
+        tester,
+        imagePaths: const ['a.jpg', 'b.jpg', 'c.jpg'],
+        settings: SlideshowSettings(
+          transitionEffect: TransitionEffect.fade,
+          transitionMillis: 500,
+        ),
+      );
+
+      await swipe(tester, -300);
+      // Swipe again while the first transition is still running
+      await tester.pump(const Duration(milliseconds: 100));
+      await swipe(tester, -300);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('c.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
     testWidgets('ズーム中はスワイプで画像が切り替わらない', (tester) async {
       await pumpSlideshow(
         tester,
@@ -977,6 +998,27 @@ void main() {
       await swipe(tester, -300);
 
       expect(find.byKey(const ValueKey('a.jpg')), findsOneWidget);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('ごくわずかな拡大ではスワイプが無効にならない', (tester) async {
+      await pumpSlideshow(
+        tester,
+        settings: SlideshowSettings(transitionEffect: TransitionEffect.none),
+      );
+      // A pinch that barely moved leaves a scale a hair above 1. Treating that
+      // as "zoomed in" would silently kill swiping for the rest of the session
+      tester
+              .widget<InteractiveViewer>(find.byKey(SlideshowScreen.zoomKey))
+              .transformationController!
+              .value =
+          Matrix4.identity()..scaleByDouble(1.001, 1.001, 1.001, 1);
+      await tester.pump();
+
+      await swipe(tester, -300);
+
+      expect(find.byKey(const ValueKey('b.jpg')), findsOneWidget);
 
       await tearDownScreen(tester);
     });
@@ -1086,6 +1128,29 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(zoomScaleOf(tester), 1.0);
+
+      await tearDownScreen(tester);
+    });
+
+    testWidgets('片方の指を固定したピンチでも拡大できる', (tester) async {
+      await pumpSlideshow(tester);
+      final center = tester.getCenter(find.byKey(SlideshowScreen.zoomKey));
+
+      // A real pinch rarely moves both fingers at once: one thumb stays put
+      // while the other finger slides outward, and they land at different times
+      final anchor = await tester.startGesture(center - const Offset(40, 0));
+      await tester.pump(const Duration(milliseconds: 30));
+      final moving = await tester.startGesture(center + const Offset(40, 0));
+      await tester.pump(const Duration(milliseconds: 30));
+      for (var i = 0; i < 10; i++) {
+        await moving.moveBy(const Offset(20, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await moving.up();
+      await anchor.up();
+      await tester.pump();
+
+      expect(zoomScaleOf(tester), greaterThan(1.0));
 
       await tearDownScreen(tester);
     });
